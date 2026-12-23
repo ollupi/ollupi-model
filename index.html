@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qwen4 推理图解 · 三维实验室</title>
+<title>Qwen4 推理图解</title>
 <meta name="description" content="跟着「我喜欢人工智能」这句话，从分词、Embedding、GDN 和 MoE，一步步看到 Qwen4 怎样生成下一个 token。">
 <meta property="og:url" content="https://ollupi.github.io/ollupi-model/">
 <meta property="og:title" content="Qwen4 怎样生成下一个 token？">
@@ -20,8 +20,6 @@ svg{flex-shrink:0;display:block}header{border-bottom:1px solid #d8d9d6;backgroun
 .wrap{max-width:1290px;width:94%;margin:auto}header .wrap,.row,.split,.tools,.brand,.keys,.key,.under{display:flex;align-items:center}
 header .wrap{min-height:81px;justify-content:space-between;gap:12px}.brand{gap:12px}.brand strong{font-size:22px;letter-spacing:-.5px}
 .badge{border:1px solid #dfe2df;background:#f6f7f5;font:600 12px ui-monospace,monospace;border-radius:6px;padding:4px 7px;white-space:nowrap;color:var(--sub)}
-.tabs{display:flex;background:#f0f1ed;border:1px solid #d9dcd7;border-radius:12px;padding:4px;gap:4px}
-.tabs button{padding:8px 21px;font-size:15px}.tabs [aria-pressed=true]{background:var(--ink);color:white}
 main.wrap{display:grid;grid-template-columns:231px minmax(0,1fr);gap:27px;margin:32px auto 16px}
 aside{min-width:0;display:flex;flex-direction:column;gap:20px}
 .side{background:var(--paper);border:1px solid #d8d9d5;border-radius:16px;padding:16px 11px 12px}
@@ -34,7 +32,6 @@ aside{min-width:0;display:flex;flex-direction:column;gap:20px}
 #nav button[aria-current=true]::after{content:'›';margin-left:auto;font-size:20px;line-height:1}
 #nav.flow button{padding:6px 10px;gap:9px;font-size:14px}
 .num{font:600 12px ui-monospace,monospace;color:#63707d}
-#jump{margin-top:15px;padding:12px 9px;width:100%;background:#e7f5ff;border:1px solid #a8cce3}#jump:hover{background:#d3ecff}
 .tips{padding:0 9px;color:var(--sub);font-size:13px;line-height:1.8}
 .tips b{color:var(--ink)}.tips p{margin:5px 0}
 kbd{border-radius:5px;border:1px solid #ccd1d4;padding:2px 5px;background:white;font:12px system-ui}
@@ -66,12 +63,10 @@ select{border:1px solid #d2d6d7;background:var(--paper);border-radius:7px;paddin
 .under{justify-content:space-between;gap:12px;margin:22px 1px 0;color:#5f6a73;font-size:13px}
 .under button{font-size:14px;white-space:nowrap;padding:8px 11px;border:1px solid #c6cccd;background:var(--paper);color:var(--ink)}
 .under button:hover{background:#fff1c6}
-#auto{display:inline-flex;align-items:center;gap:5px;font-size:14px;white-space:nowrap}
-#auto input{accent-color:var(--ink);width:16px;height:16px}
 footer{display:flex;justify-content:space-between;padding:13px 0 24px;color:#68737e;font-size:12px;gap:15px}a{color:#345c7b}
-@media(max-width:1000px){main.wrap{grid-template-columns:193px minmax(0,1fr);gap:18px}.tools{padding:13px 12px 0}.keys{gap:10px}.controls{gap:6px;padding:14px}.badge{display:none}#nav button{gap:8px;padding:8px}#nav.flow button{font-size:13px;gap:6px;padding:6px}.equation{padding:12px}.tabs button{padding:8px 12px}}
-@media(max-width:800px){main.wrap{display:block;margin-top:14px}.side{padding:0;border:0;background:transparent}.side h2,#jump,.tips{display:none}#nav{flex-direction:row;overflow:auto;padding:2px 2px 7px;scrollbar-width:thin;gap:7px}#nav button,#nav.flow button{width:auto;background:white;padding:5px 10px;border:1px solid #d9dcdb;font-size:14px}#nav svg{width:23px;height:23px}#nav button[aria-current=true]::after{display:none}.heading{margin:13px 1px 12px}#sub{font-size:14px}.brand strong{font-size:19px}header .wrap{min-height:65px}.brand{gap:6px}.brand svg{width:34px}.tabs button{font-size:14px;padding:6px 10px}.under{margin-top:15px}footer{flex-wrap:wrap}.board{box-shadow:2px 3px var(--ink)}}
-@media(max-width:600px){.tabs svg{display:none}.tabs{gap:0;padding:3px}.tabs button{font-size:13px;padding:6px 8px}.brand strong{font-size:16px}header .wrap{gap:4px}.tools{flex-wrap:wrap;gap:6px;padding:10px 10px 0}.keys{gap:8px}.key{font-size:11px;gap:3px}.key i{height:10px;width:10px}.view button{font-size:11px;padding:4px 6px}.controls{gap:4px;padding:12px 9px}.controls button{padding:4px}#play{width:35px;height:35px}.equation{min-height:90px;align-items:flex-start;flex-direction:column;gap:5px}.equation #tag{font-size:12px;padding:2px 7px}#counter{font-size:11px}#eq{font-size:14px}.controls select{padding:4px 1px;font-size:12px}.under{flex-wrap:wrap;gap:7px}.under button{font-size:13px}.hint{font-size:11px;padding:0 3px 7px}.eyebrow{font-size:12px}h1{font-size:24px}.under span{font-size:12px}footer{gap:4px}}
+@media(max-width:1000px){main.wrap{grid-template-columns:193px minmax(0,1fr);gap:18px}.tools{padding:13px 12px 0}.keys{gap:10px}.controls{gap:6px;padding:14px}.badge{display:none}#nav button{gap:8px;padding:8px}#nav.flow button{font-size:13px;gap:6px;padding:6px}.equation{padding:12px}}
+@media(max-width:800px){main.wrap{display:block;margin-top:14px}.side{padding:0;border:0;background:transparent}.side h2,.tips{display:none}#nav{flex-direction:row;overflow:auto;padding:2px 2px 7px;scrollbar-width:thin;gap:7px}#nav button,#nav.flow button{width:auto;background:white;padding:5px 10px;border:1px solid #d9dcdb;font-size:14px}#nav svg{width:23px;height:23px}#nav button[aria-current=true]::after{display:none}.heading{margin:13px 1px 12px}#sub{font-size:14px}.brand strong{font-size:19px}header .wrap{min-height:65px}.brand{gap:6px}.brand svg{width:34px}.under{margin-top:15px}footer{flex-wrap:wrap}.board{box-shadow:2px 3px var(--ink)}}
+@media(max-width:600px){.brand strong{font-size:16px}header .wrap{gap:4px}.tools{flex-wrap:wrap;gap:6px;padding:10px 10px 0}.keys{gap:8px}.key{font-size:11px;gap:3px}.key i{height:10px;width:10px}.view button{font-size:11px;padding:4px 6px}.controls{gap:4px;padding:12px 9px}.controls button{padding:4px}#play{width:35px;height:35px}.equation{min-height:90px;align-items:flex-start;flex-direction:column;gap:5px}.equation #tag{font-size:12px;padding:2px 7px}#counter{font-size:11px}#eq{font-size:14px}.controls select{padding:4px 1px;font-size:12px}.under{flex-wrap:wrap;gap:7px}.under button{font-size:13px}.hint{font-size:11px;padding:0 3px 7px}.eyebrow{font-size:12px}h1{font-size:24px}.under span{font-size:12px}footer{gap:4px}}
 #scene{margin:auto}
 @media(min-width:801px) and (max-height:970px){
  header .wrap{min-height:66px}main.wrap{margin-top:19px}.heading{margin:0 0 13px}
@@ -95,7 +90,6 @@ footer{display:flex;justify-content:space-between;padding:13px 0 24px;color:#687
 .journey .heading{min-height:100px}
 .journey .controls{position:relative}
 .journey .equation{min-height:76px}
-.journey #auto{display:none}
 #zoom{padding:5px 10px;font-size:13px;border:1px solid #999;background:white}
 #zoom[aria-pressed=true]{background:var(--ink);color:white}
 .journey #track{margin:0}
@@ -166,15 +160,13 @@ footer{display:flex;justify-content:space-between;padding:13px 0 24px;color:#687
 
 </style>
 </head>
-<body>
+<body class="journey">
 <header><div class="wrap">
 <div class="brand"><svg viewBox="0 0 48 48" width="45" height="45" stroke="#202e40" stroke-width="2.2" stroke-linejoin="round"><path fill="#a5d9ff" d="M3 31 24 20 45 31 24 43Z"/><path fill="#98e4ca" d="M3 23 24 12 45 23 24 35Z"/><path fill="#ffc452" d="M3 15 24 4 45 15 24 27Z"/><path d="m14 10 21 11M14 21 35 10"/></svg><strong>Qwen4 推理图解</strong><span class="badge">35B-A3B</span></div>
-<div class="tabs"><button id="lab"></button><button id="flow"></button></div>
 </div></header>
 <main class="wrap">
 <aside><div class="side">
-<h2 id="navtitle" class="split"></h2><nav id="nav" aria-label="选择演示"></nav>
-<button id="jump"></button>
+<h2 id="navtitle" class="split"></h2><nav id="nav" class="flow" aria-label="推理章节"></nav>
 </div><div class="tips"><b>操作提示</b><p>拖动画面旋转，双击复位。<br><kbd>←</kbd> <kbd>→</kbd> 逐步查看，<kbd>空格</kbd> 播放或暂停。</p></div>
 </aside>
 <article>
@@ -190,12 +182,12 @@ footer{display:flex;justify-content:space-between;padding:13px 0 24px;color:#687
 <div class="equation"><span id="tag"></span><div id="eq" aria-live="polite"></div></div>
 <div class="controls">
 <button id="play" aria-label="播放"></button><button id="back" aria-label="前一步"></button>
-<input id="slider" type="range" min="0" max="1000" value="0" aria-label="本节播放进度">
+<input id="slider" type="range" min="0" max="10000" value="0" aria-label="整次推理播放进度">
 <button id="ahead" aria-label="后一步"></button>
 <span id="counter"></span><select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
 </div>
 </div>
-<div class="under"><span id="note"></span><label id="auto"><input type="checkbox" id="chain">连播</label><button id="next"></button></div>
+<div class="under"><span id="note"></span><button id="next"></button></div>
 <details id="record" hidden><summary>对照本机记录 · 加上聊天模板后共 25 个 token</summary>
 <p>本例只发送一条用户消息，关闭思考，不带工具。模板末尾紧跟结束标签，没有额外换行。</p>
 <pre>&lt;|im_start|&gt;system
@@ -225,35 +217,10 @@ let ctx;
 const ink='#202e40',blue='#a5d9ff',mint='#98e4ca',violet='#c7bcff',gold='#ffc452',pale='#f3f1e8',sky='#e5f3fc',gray='#5f7080',white='#fffefa';
 const purple='#56349d',lavender='#ede6ff';
 const icons={
- lab:'M12 2 2 7 12 12 22 7Z M2 12l10 5 10-5M2 17l10 5 10-5',
- flow:'M5 4h10a4 4 0 1 1 0 8H9a4 4 0 1 0 0 8h10m-3-3 3 3-3 3',
  next:'M4 12h16m-6-6 6 6-6 6',play:'M7 4 20 12 7 20Z',pause:'M6 5h4v14H6zm8 0h4v14h-4z',
  back:'M5 5v14M19 5 9 12l10 7Z',ahead:'M19 5v14M5 5l10 7-10 7Z',replay:'M4 11a8 8 0 1 1 2 7M4 4v7h7'
 };
 function icon(id){return '<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="'+(['pause','play','ahead','back'].includes(id)?'currentColor':'none')+'"><path d="'+icons[id]+'"/></svg>'}
-function glyph(i){
- const rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="1.5" fill="'+c+'"/>';
- const row=(x,y,n,c)=>Array.from({length:n},(_,k)=>rect(x+k*8,y,8,7,Array.isArray(c)?c[k]:c)).join('');
- const sheet=(x,y,c)=>'<path fill="'+c+'" d="M'+x+' '+y+'l13-6 13 6-13 6Z"/>';
- return '<svg viewBox="0 0 36 34" stroke="'+ink+'" stroke-width="1.55" stroke-linejoin="round">'+[
- row(2,14,4,[blue,gold,blue,blue]),
- row(6,7,3,blue)+row(6,14,3,gold)+row(6,21,3,blue),
- sheet(5,25,violet)+sheet(5,18,blue)+sheet(5,11,gold),
- rect(2,5,13,24,blue)+rect(2,13,13,7,gold)+rect(21,5,13,24,violet)+rect(24,5,6,24,gold),
- rect(4,4,20,20,blue)+rect(12,11,20,20,mint)+rect(12,11,7,7,gold),
- row(2,18,4,[blue,gold,gold,gold])+'<path fill="none" d="M6 11h22l-4-4m4 4-4 4"/>',
- rect(3,4,18,22,mint)+rect(6,8,18,22,mint)+row(7,22,3,gold)
- ][i]+'</svg>';
-}
-const lab=[
- ['向量','一个 token，2,048 个数','用「人工智能」的 ID 查表，得到一个向量。点选方块，看它是这个向量里的第几个数。',6],
- ['二维矩阵','把向量排成一张表','上下找 token，左右找特征。高亮一行，就取出了一个位置的向量。',2],
- ['三维张量','把四条残差流叠起来','每张板是一条流。四张板的同一行、同一列，对应同一位置、同一特征。',4],
- ['矩阵乘法','一行乘一列，得到一个数','取出 X 的一行和 W 的一列，逐对相乘再相加，结果写入 Y 的一个格子。',9],
- ['逐元素相乘','相同坐标，直接相乘','两张板形状相同。每对格子独立计算，互相不求和。',9],
- ['短卷积','窗口沿 token 顺序滑动','看 GDN 的一个通道。窗口只拿当前位置和前三个位置，乘以同一组系数再求和。',6],
- ['缓存追加','保留旧行，追加新行','记录每个位置的 K 和 V。解码时只写入新位置，读取范围随之增长。',5]
-];
 // 对照 Splash runtime/metal/kernels/prefill/gdn.metal 的逐行递推。
 // S 的行对应值分量，列对应键分量。独立二维例子，列向量记法，不模拟 BF16 舍入。
 const memorySteps=[
@@ -333,9 +300,8 @@ const flow=[
 ];
 
 
-// 正交相机。每格有真实的 (x,y,z) 顶点，旋转后按远近画出可见面。
-let hits=[],pointerStart;
-let yaw=.39,pitch=.87,small=false,W,H,mode=0,index=3,time=0,playing=false,prev=0;
+let pointerStart;
+let yaw=.39,pitch=.87,W,H,index=0,time=0,playing=false,prev=0;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),pad=x=>String(x).padStart(2,'0');
 const mix=(a,b,t)=>a+(b-a)*t;
 function tint(hex,n){return 'rgb('+[1,3,5].map(i=>Math.round(mix(parseInt(hex.slice(i,i+2),16),n>0?255:0,Math.abs(n)))).join(',')+')'}
@@ -364,65 +330,10 @@ function arrow(a,b,f=0){
  line(0,0,l,0,ink,2.2);line(l-9,-6,l,0);line(l-9,6,l,0);
  if(f>0&&f<1)box(l*f,0,11,11,gold,4,ink,1.5);ctx.restore()
 }
-function grid(cx,cy,m,n,fill,opt={}){
- const {gap=2.2,z=0,wide=270,tall=236,unit=63,stack=0,labels=null,lift=0}=opt;
- const a=Math.cos(yaw),b=Math.sin(yaw),s=Math.sin(pitch),c=Math.cos(pitch);
- const u=Math.min(unit,wide/(n*a+m*Math.abs(b)),tall/((m*a+n*Math.abs(b))*s+(.28+stack)*c));
- const project=(x,y,h)=>[cx+(a*x-b*y)*u,cy+((b*x+a*y)*s-(h-stack/2)*c)*u];
- const cells=[];
- for(let i=0;i<m;i++)for(let j=0;j<n;j++)cells.push({i,j,d:i*a+j*b});
- cells.sort((p,q)=>p.d-q.d);
- const d=.5-Math.min(.065,gap/(u*2)),depth=.24;
- const faces=cells.map(({i,j})=>{
-   const x=j-(n-1)/2,y=i-(m-1)/2,t=fill(i,j),h=z+(t===gold?lift:0);
-   const q=k=>[project(x-d,y-d,k),project(x+d,y-d,k),project(x+d,y+d,k),project(x-d,y+d,k)];
-   return {i,j,t,top:q(h+depth),base:q(h),mid:project(x,y,h+depth)}
- });
- const sw=clamp(u*.032,.9,1.95);
- for(const cell of faces)polygon(cell.base.map(([x,y])=>[x+3,y+6]),'rgba(40,48,56,.14)',null);
- for(const {i,j,t,top:T,base:B,mid} of faces){
-   if(c>.01){
-    const k=b<0?3:1,l=(k+1)%4;
-    polygon([B[k],B[l],T[l],T[k]],tint(t,-.29),ink,sw);
-    polygon([B[2],B[3],T[3],T[2]],tint(t,-.17),ink,sw)
-   }
-   polygon(T,t,ink,sw);
-   const target=opt.pick?.(i,j);
-   if(target!=null)hits.push([T,target]);
-   if(opt.mark?.(i,j)){
-     const inner=T.map(([x,y])=>[mix(x,mid[0],.15),mix(y,mid[1],.15)]);
-     polygon(inner,'#fff1aa',ink,1.7)
-   }
-   if(u>23&&s>.45)line(T[0][0]+2,T[0][1]+2,T[1][0]-2,T[1][1]+2,'rgba(255,255,255,.68)',1.6);
-   const v=labels&&labels(i,j);
-   if(v!=null&&v!=='')txt(v,...mid,Math.min(25,u*.45,Math.max(12,u*s*.59)),ink,650,u*.9)
- }
- return {project,u}
-}
-function place(k){
- return small?[[125,127],[425,127],[275,418]][k]:[[159,183],[480,183],[801,183]][k]
-}
-function label(k,n,l){
- const [x,y]=place(k);txt(n,x,y+(small?108:145),small?20:22,ink,700,small?239:290);
- txt(l,x,y+(small?137:176),small?17:18,gray,550,small?239:302)
-}
-function tile(k,r,c,f,n,l,o={}){
- const [x,y]=place(k);grid(x,y,r,c,f,{wide:small?214:260,tall:small?172:228,...o});label(k,n,l)
-}
-function op(a,b,phase=0){
- if(small){
-   if(a==='→')arrow([245,126],[300,126],phase);else txt(a,275,125,32);
-   if(b==='→')arrow([275,276],[275,321],phase);else txt(b,275,295,30)
- }else for(const [i,v] of [a,b].entries()){
-   const x=i?640:320;
-   if(v==='→')arrow([x-23,175],[x+23,175],phase);else txt(v,x,179,38)
- }
-}
 function report(tag,eq){
  if($('tag').textContent!==tag)$('tag').textContent=tag;
  if($('eq').textContent!==eq)$('eq').textContent=eq
 }
-const same=c=>()=>c,hl=(row,c=blue)=>(i)=>i===row?gold:c;
 // ◆ 只标记来自模型的参数。门值、分数和缓存由这次输入产生。
 function weightTag(x,y,label,w,h=32,size=17){
  box(x,y,w,h,lavender,7,purple,1.6);
@@ -477,98 +388,6 @@ function gdnProgress(t){
   t-=step.length
  }
 }
-function drawLab(id,t,f){
- const x=W/2,y=small?H*.44:178;
- const lift=.06+.12*Math.sin(f*Math.PI);
- switch(id){
- case 0:{
-  const v=['−0.08','0.3712','0.19','…','−0.24','0.51','0.1265'];
-  const j=t<3?t:t+1,dim=t<3?t+1:2043+t,cy=small?H/2:204;
-  const top=small?72:38,d=small?184:232,w=small?144:174;
-  chip(x-d,top,'人工智能',w,blue,22);
-  chip(x,top,'ID 109015',w,white,22);
-  chip(x+d,top,'◆ 词嵌入表',w,violet,22);
-  arrow([x-d+w/2+7,top],[x-w/2-6,top]);
-  arrow([x+w/2+7,top],[x+d-w/2-6,top]);
-  const {project}=grid(x,cy,1,7,(_,k)=>k===j?gold:k===3?pale:blue,{
-    wide:W*.91,unit:small?79:119,tall:small?320:216,
-    pick:(_,k)=>k===3?null:k<3?k:k-1,labels:(_,k)=>v[k],lift:lift+.08
-  });
-  const [px,py]=project(j-3,.5,lift+.08),by=small?H-71:H-41;
-  const bx=clamp(px,107,W-107);
-  ctx.setLineDash([4,5]);line(px,py+5,bx,by-21,gray,1.8);ctx.setLineDash([]);
-  chip(bx,by,'第 '+dim+' 个数',180,'#ffebaf',21,39);
-  report('第 '+dim+' 维','E[109015] 的第 '+dim+' 个数是 '+v[j]+'。省略号代表中间的 2,042 个数。');break
- }
- case 1:{
-  const pos=['我喜欢','人工智能'];
-  grid(x,y+8,2,7,hl(t),{pick:i=>i,unit:small?62:49,tall:small?405:295,wide:W*.86,lift});
-  txt('列 → 特征',x,small?47:22,20,gray);
-  txt('第 '+(1+t)+' 个位置 · '+pos[t],x,H-30,22);
-  report('第 '+(t+1)+' 行','高亮行的 7 格是同一个位置的 7 个示例特征。示意图显示 2 行、每行 7 个特征。');break
- }
- case 2:{
-  const flat=pitch>1.53;
-  for(let j=0;j<4;j++){
-   if(flat){
-     const dx=small?127:176,dy=small?137:87;
-     const cx=x+(j%2?dx:-dx),cy=H/2+(j<2?-dy:dy)-18;
-     grid(cx,cy,2,7,(i,k)=>i===1&&k===5?gold:j===t?blue:sky,{pick:()=>j,wide:2*dx-18,tall:2*dy-45});
-     txt('流 '+(j+1),cx,cy+dy-9,19)
-   }else{
-    const h=1.68;
-    const {project}=grid(x,y+(small?29:19),2,7,(i,k)=>i===1&&k===5?gold:j===t?blue:sky,{pick:()=>j,stack:3*h,z:j*h,wide:W*.67,tall:small?450:334,unit:63});
-    const [px,py]=project(3.5,Math.sin(yaw)<0?1:-1,j*h);
-    const end=x+(small?208:300);
-    line(px,py,end-32,py,gray,1.3);chip(end,py,'流 '+(j+1),64,t===j?gold:white,17,31)
-   }
-  }
-  report('流 '+(t+1),'[位置 × 流 × 特征] = [2 × 4 × 2048]。第三个方向把四张板分开，图中只画部分行列。');break
- }
- case 3:{
-  const A=[[1,2,0,3],[2,1,3,1],[3,0,1,2]],B=[[2,1,0],[1,0,2],[0,2,1],[1,1,2]];
-  const r=Math.floor(t/3),c=t%3;
-  const dot=(i,j)=>A[i].reduce((sum,v,k)=>sum+v*B[k][j],0);
-  const picked=(i,j)=>i===r&&j===c;
-  const pair=playing&&f<.8?Math.floor(f*5):-1;
-  tile(0,3,4,hl(r),'输入 X','3 × 4',{pick:i=>i*3+c,mark:(i,j)=>i===r&&j===pair,labels:(i,j)=>A[i][j],lift});
-  tile(1,4,3,(i,j)=>j===c?gold:violet,'◆ 权重 W','4 × 3',{pick:(_,j)=>r*3+j,mark:(i,j)=>j===c&&i===pair,labels:(i,j)=>B[i][j],lift});
-  tile(2,3,3,(i,j)=>picked(i,j)?gold:i*3+j<t?mint:tint(mint,.58),'结果 Y','3 × 3',{pick:(i,j)=>i*3+j,labels:(i,j)=>i*3+j<=t?dot(i,j):'·',lift});
-  op('×','=');
-  report('第 '+(r+1)+' 行 · 第 '+(c+1)+' 列',A[r].map((a,k)=>a+' × '+B[k][c]).join('  +  ')+'  =  '+dot(r,c));break
- }
- case 4:{
-  const A=[2,3,4,1,0,5,2,4,1],B=[.5,0,1,.2,.7,.4,1,.5,.1],v=(i,j)=>i*3+j;
-  for(let k=0;k<3;k++)tile(k,3,3,(i,j)=>v(i,j)===t?gold:[blue,sky,mint][k],['候选特征','调节系数','逐格相乘'][k],'3 × 3',{lift,pick:v,labels:(i,j)=>{const n=v(i,j);return k===0?A[n]:k===1?B[n]:n<=t?A[n]*B[n]:'·'}});
-  op('⊙','=');report('对应位置',A[t]+' × '+B[t]+' = '+A[t]*B[t]+'。这里没有一整行与一整列的求和。');break
- }
- case 5:{
-  const a=[2,1,3,2,4,1,2,3,1],k=[1,0,2,1],v=j=>k.reduce((s,b,i)=>s+b*a[j+i],0);
-  const lines=[['输入 · 一个通道',9,j=>a[j],j=>j>=t&&j<t+4?gold:blue],['◆ 卷积核 · 4 个系数',4,j=>k[j],()=>violet],['输出 · 完整窗口',6,j=>j<=t?v(j):'·',j=>j===t?gold:mint]];
-  const unit=small?51:69;
-  const z=clamp((f-.76)/.24),slide=t===5?0:z*z*(3-2*z);
-  const tilt=pitch,rot=yaw;pitch=clamp(pitch,.57,Math.PI/2);yaw=clamp(yaw*.09,-.06,.06);
-  const width=unit*Math.cos(yaw);
-  lines.forEach(([name,n,l,col],i)=>{
-    const cy=(i+.5)*H/3+(small?20:16);
-    const off=i===0?0:i===1?(t+slide-2.5)*width:1.5*width;
-    txt(name,x,cy-H/6+(small?-8:2),20,ink,600);
-    grid(x+off,cy,1,n,(_,j)=>col(j),{wide:W-13,tall:260,unit,pick:i===2?(_,j)=>j:null,labels:(_,j)=>l(j),lift:.05});
-  });
-  yaw=rot;pitch=tilt;
-  report('位置 '+(t+4),k.map((w,i)=>a[i+t]+' × '+w).join(' + ')+' = '+v(t)+'（激活前）');break
- }
- case 6:{
-  tile(0,5,4,(i)=>i===t?gold:i<t?mint:pale,'K 缓存','逐行追加');
-  tile(1,5,4,(i)=>i===t?gold:i<t?mint:pale,'V 缓存','逐行追加');
-  tile(2,1,5,(_,j)=>j<=t?blue:pale,'当前查询可见范围',(t+1)+' 个位置',{labels:(_,j)=>j+1});
-  op('+','→',f);
-  report('位置 '+(t+1),'已有 '+t+' 行 K、V。本轮追加 1 行，新 Q 可读取 '+(t+1)+' 个位置。');break
- }
- }
-}
-
-
 // 教学演示从本机记录中只取两个正文 token。表的索引从 0 开始，提示词位置从 1 开始。
 function describeInput(t){
  const captions=[
@@ -1764,7 +1583,7 @@ function drawJourney(view){
 }
 
 function setChapter(i){
- index=i;last[1]=i;
+ index=i;
  const nav=$('nav');[...nav.children].forEach((b,j)=>b.setAttribute('aria-current',i===j));
  const active=nav.children[i];
  if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientWidth/2+active.offsetWidth/2;
@@ -1784,16 +1603,12 @@ function setChapter(i){
  const hash='#flow-'+(i+1);if(location.hash!==hash)history.replaceState(null,'',hash)
 }
 
-function scene(){return (mode?flow:lab)[index]}
-const duration=()=>mode?1.8:index===3||index===4?2.15:1.95;
 function render(){
- const frames=mode?beats:scene()[3],at=time*frames,t=clamp(Math.floor(at),0,frames-1),f=at-t;
- hits=[];if(!expanded())ctx.clearRect(0,0,W,H);
- if(mode){
-  const view=locate();
-  if(view.item.section!==index)setChapter(view.item.section);
-  drawJourney(view)
- }else drawLab(index,t,f);
+ const frames=beats,t=Math.min(frames-1,Math.floor(time*frames));
+ if(!expanded())ctx.clearRect(0,0,W,H);
+ const view=locate();
+ if(view.item.section!==index)setChapter(view.item.section);
+ drawJourney(view);
  $('counter').textContent=pad(t+1)+' / '+pad(frames);
  $('slider').value=Math.round(time*Number($('slider').max));
  $('slider').setAttribute('aria-valuetext','第 '+(t+1)+' 步，共 '+frames+' 步');
@@ -1802,18 +1617,15 @@ function render(){
 }
 function resize(){
  const w=Math.max(1,cv.clientWidth);
- small=w<600;W=small?550:960;H=small?595:396;
  for(const layer of cv.children)layer.width=1;
  bands=[];rows=[];cv.replaceChildren();
  if(expanded()){
   W=detail?535:clamp(w,552,890);H=layoutJourney(w)
  }else{
-  if(mode){
-   W=w;
-   const top=document.querySelector('header').offsetHeight+parseFloat(getComputedStyle(document.querySelector('main')).marginTop)+document.querySelector('.tools').offsetHeight;
-   const bottom=document.querySelector('.equation').offsetHeight+document.querySelector('.controls').offsetHeight;
-   H=clamp(innerHeight-top-bottom-21,flow.length*(w<650?31:28),flow.length*58);
-  }
+  W=w;
+  const top=document.querySelector('header').offsetHeight+parseFloat(getComputedStyle(document.querySelector('main')).marginTop)+document.querySelector('.tools').offsetHeight;
+  const bottom=document.querySelector('.equation').offsetHeight+document.querySelector('.controls').offsetHeight;
+  H=clamp(innerHeight-top-bottom-21,flow.length*(w<650?31:28),flow.length*58);
   ctx=createSurface(w,H)
  }
  render()
@@ -1832,77 +1644,44 @@ function play(on){
 }
 function tick(now){
  if(!playing)return;
- time=clamp(time+Math.min(.1,(now-prev)/1000)*Number($('rate').value)/(duration()*(mode?beats:scene()[3])));prev=now;
+ time=clamp(time+Math.min(.1,(now-prev)/1000)*Number($('rate').value)/(1.8*beats));prev=now;
  render();
- if(time>=1){
-   if(!mode && $('chain').checked && index+1<lab.length){openScene(mode,index+1);play(true)}
-   else play(false);
- }else handle=requestAnimationFrame(tick)
+ if(time>=1)play(false);
+ else handle=requestAnimationFrame(tick)
 }
 function step(n){
- play(false);const frames=mode?beats:scene()[3];
- const offset=mode?.39:.01;
- time=(clamp(Math.min(frames-1,Math.floor(time*frames))+n,0,frames-1)+offset)/frames;
+ play(false);
+ time=(clamp(Math.min(beats-1,Math.floor(time*beats))+n,0,beats-1)+.39)/beats;
  status();render();
  if(expanded())scrollToStep(true)
 }
-const last=[3,0];
 $('keys').after($('track'));
-function openScene(m,i){
- mode=m;index=i;last[m]=i;time=mode?(starts[i]+.00001)/beats:0;play(false);
- document.body.classList.toggle('journey',!!mode);
+$('keys').innerHTML=[[blue,'输入'],[violet,'模型参数'],[mint,'状态 / 结果'],[gold,'当前操作']].map(([c,s])=>c===violet?'<span class="key param" title="模型文件中的已训练参数">◆ '+s+'</span>':'<span class="key"><i style="background:'+c+'"></i>'+s+'</span>').join('');
+$('navtitle').innerHTML='推理流程<span class="num">'+flow.length+' 节</span>';
+flow.forEach(([label],i)=>{
+ const b=document.createElement('button');
+ b.innerHTML='<span class="num">'+pad(i+1)+'</span>'+label;
+ b.onclick=()=>{const resume=playing;openScene(i);if(resume)play(true)};
+ $('nav').append(b)
+});
+function openScene(i){
+ play(false);
+ time=(starts[i]+.00001)/beats;
  viewLayout();
-
- $('zoom').hidden=!mode;
- $('slider').max=mode?10000:1000;
- $('slider').setAttribute('aria-label',mode?'整次推理播放进度':'本节播放进度');
- $('auto').hidden=!!mode;
- const set=mode?flow:lab,[name,title,desc]=scene();
- $('lab').setAttribute('aria-pressed',!mode);$('flow').setAttribute('aria-pressed',!!mode);
- $('navtitle').innerHTML=(mode?'推理流程':'图形与运算')+'<span class="num">'+pad(set.length)+' 节</span>';
- const nav=$('nav'); nav.className=mode?'flow':'';
- if(nav.dataset.mode!==String(mode)){
-  nav.dataset.mode=mode;nav.replaceChildren();
-  set.forEach(([label],j)=>{
-   const b=document.createElement('button');
-   b.innerHTML=(mode?'<span class="num">'+pad(j+1)+'</span>':glyph(j))+label;
-   b.onclick=()=>{const resume=mode&&playing;openScene(mode,j);if(resume)play(true)};nav.append(b)
-  })
- }
- [...nav.children].forEach((b,j)=>b.setAttribute('aria-current',j===index));
- const active=nav.children[index];if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientWidth/2+active.offsetWidth/2;
- $('over').textContent=(mode?'完整推理':'图例实验室')+'   /   '+pad(index+1)+'   ·   '+name;
- document.querySelector('.hint').textContent=(!mode&&index<=5?['点选任意格','点选一行','点击板面选流','点选结果格反查行列','点选任意格','点选输出格'][index]+' · ':'')+'拖动旋转 · 双击复位 · 方向键逐步查看';
- $('title').textContent=title;$('sub').textContent=desc;
- $('keys').innerHTML=[[blue,'输入'],[violet,'模型参数'],[mint,'状态 / 结果'],[gold,'当前操作']].map(([c,s])=>c===violet?'<span class="key param" title="模型文件中的已训练参数">◆ '+s+'</span>':'<span class="key"><i style="background:'+c+'"></i>'+s+'</span>').join('');
- $('record').hidden=!(mode&&index===0);
- $('track').hidden=!(mode&&index===1);
- $('keys').hidden=mode&&index===1;
- $('note').textContent=mode&&index===0?'简化示例 · 只取正文的两个 token':mode?'形状对应本例，格子缩绘，数值与生成内容为示例。':index===0?'ID 和维度来自本例 · 方块中的数值为教学示例':index===3?'小矩阵手算示例 · 点击 Y 的任意格，反查对应行列':'小矩阵手算示例 · 行列从 1 开始编号';
- if(mode&&index===1)$('note').textContent='板面只画部分行列 · 首值取自本机词嵌入表，保留四位小数';
- $('next').innerHTML=(i===set.length-1?(mode?'回到输入':'开始推理'):'下一节 · '+set[i+1][0])+icon('next');
- $('jump').innerHTML=(mode?'返回图例实验室':'进入完整推理')+icon('next');
- cv.setAttribute('aria-label',title+'。'+desc+'。使用左右方向键逐步查看。');
- const hash='#'+(mode?'flow':'lab')+'-'+(i+1);
- if(window.location.hash!==hash)history.replaceState(null,'',hash);
- if(mode){
-  setChapter(i);
-  document.querySelector('.hint').textContent='沿时间轴播放，画布保持固定';
- }
- resize()
+ setChapter(i);
+ resize();
  if(expanded())scrollToStep()
 }
 function viewLayout(){
- const full=mode&&fit&&!detail;
+ const full=fit&&!detail;
  document.body.classList.toggle('fit',!!full);
- document.body.classList.toggle('detail',!!mode&&detail);
- $('fit').hidden=!mode;
+ document.body.classList.toggle('detail',detail);
  $('fit').textContent=full?'纵向展开':'适应全图';
  $('fit').setAttribute('aria-pressed',!!full);
  $('zoom').textContent=detail?'返回全程':'放大细节';
  $('zoom').setAttribute('aria-pressed',detail);
 }
-function expanded(){return !!mode&&(detail||!fit)}
+function expanded(){return detail||!fit}
 function scrollToStep(onlyIfHidden=false){
  // 仅在用户主动切换视图或导航时定位。播放和手动滚动互不干扰。
  const rect=cv.getBoundingClientRect(),row=rows[locate().n];
@@ -1932,12 +1711,9 @@ function changeView(){
 $('locate').onclick=()=>scrollToStep();
 $('fit').onclick=()=>{fit=detail||!fit;detail=false;changeView()};
 $('zoom').onclick=()=>{detail=!detail;changeView()};
-$('lab').innerHTML=icon('lab')+'图例实验室';$('flow').innerHTML=icon('flow')+'完整推理';
-$('lab').onclick=()=>openScene(0,last[0]);$('flow').onclick=()=>openScene(1,last[1]);
-$('jump').onclick=()=>openScene(1-mode,last[1-mode]);
 $('next').onclick=()=>{
- if(mode&&!detail){time=0;render();if(expanded())scrollToStep();play(true);return}
- index===(mode?flow:lab).length-1?openScene(1,0):openScene(mode,index+1)
+ if(!detail){time=0;render();if(expanded())scrollToStep();play(true);return}
+ openScene((index+1)%flow.length)
 };
 $('back').innerHTML=icon('back');$('ahead').innerHTML=icon('ahead');
 $('back').onclick=()=>step(-1);$('ahead').onclick=()=>step(1);$('play').onclick=()=>{
@@ -1948,11 +1724,11 @@ $('back').onclick=()=>step(-1);$('ahead').onclick=()=>step(1);$('play').onclick=
 $('slider').oninput=e=>{time=e.target.value/Number(e.target.max);play(false);render()};
 function reset(flat){yaw=flat?0:.39;pitch=flat?Math.PI/2:.87;render()}
 $('iso').onclick=()=>reset(false);$('flat').onclick=()=>reset(true);
-cv.ondblclick=()=>{if(!mode||!fit||detail)reset(false)};
+cv.ondblclick=()=>{if(expanded())reset(false)};
 let drag;
 cv.onpointerdown=e=>{pointerStart=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]};
 cv.onpointermove=e=>{
- if(mode&&!expanded())return;
+ if(!expanded())return;
  if(!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4)return;
  yaw=clamp(drag[2]+(e.clientX-drag[0])*.008,-1.22,1.22);
  pitch=clamp(drag[3]+(e.clientY-drag[1])*.008,.39,1.5);
@@ -1962,16 +1738,8 @@ cv.onlostpointercapture=()=>drag=null;
 cv.onpointerup=e=>{
  if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;
  const rect=cv.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;
- if(mode){
-  if(expanded())pickChain(x,y);
-  else{play(false);time=(starts[clamp(Math.floor(y/H*flow.length),0,flow.length-1)]+.001)/beats;render()}
-  return
- }
- for(const [corners,idx] of hits.slice().reverse()){
-  if(corners.every(([a,b],i)=>{const [c,d]=corners[(i+1)%4];return (c-a)*(y-b)-(d-b)*(x-a)>=0})){
-   time=(idx+.01)/scene()[3];play(false);render();return
-  }
- }
+ if(expanded())pickChain(x,y);
+ else{play(false);time=(starts[clamp(Math.floor(y/H*flow.length),0,flow.length-1)]+.001)/beats;render()}
 };
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey||['SELECT','INPUT'].includes(e.target.tagName))return;
@@ -1986,27 +1754,25 @@ function jumpToKind(kind){
 }
 function loadScene(){
  const jump={'#flow-4-memory':'memory','#flow-4-write':'outer1','#flow-4-update':'keep2','#flow-4-read':'read2'}[location.hash];
- if(jump){openScene(1,3);jumpToKind(jump);return}
+ if(jump){openScene(3);jumpToKind(jump);return}
  const target={'#flow-6-route':'eight','#flow-7-mix':'gather','#flow-8-ple':'pleWindow','#flow-9-att':'attScores','#flow-9-value':'weighted','#flow-13-verify':'verify'}[location.hash];
- if(target){openScene(1,journey.find(n=>n.kind===target).section);jumpToKind(target);return}
+ if(target){openScene(journey.find(n=>n.kind===target).section);jumpToKind(target);return}
  if(location.hash==='#flow-4-conv'){
   const conv=journey.find(o=>o.kind==='convQ');
-  openScene(1,conv.section);
+  openScene(conv.section);
   time=(conv.begin+1.39)/beats;render();
   if(expanded())scrollToStep();
   return
  }
  if(location.hash==='#flow-3-mix'){
   const product=journey.find(o=>o.kind==='gateProduct');
-  openScene(1,product.section);
+  openScene(product.section);
   time=(product.begin+.125)/beats;render();
   if(expanded())scrollToStep();
   return
  }
- const m=window.location.hash.match(/^#(flow|lab)-(\d+)$/);
- if(!m){openScene(1,0);return}
- const section=Number(m[1]==='flow');
- openScene(section,clamp(+m[2]-1,0,(section?flow:lab).length-1))
+ const m=location.hash.match(/^#flow-(\d+)$/);
+ openScene(m?clamp(Number(m[1])-1,0,flow.length-1):0)
 }
 window.addEventListener('hashchange',loadScene);window.addEventListener('resize',resize);
 loadScene();
