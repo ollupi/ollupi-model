@@ -1,6 +1,6 @@
 # Qwen4 推理流程
 
-[在线打开完整动画](https://ollupi.github.io/ollupi-model/) · [三维图例实验室](qwen4-inference/inference-3d.html#lab-4) · [从分词开始播放完整推理](qwen4-inference/inference-3d.html#flow-1)
+[在线打开完整动画](https://ollupi.github.io/ollupi-model/) · [从分词开始播放完整推理](qwen4-inference/inference-3d.html#flow-1)
 
 沿箭头从上往下读。上一步的结果直接接着下一步的运算。并排的分支共用输入，旁路线把暂时用不到的值送到下方。可以点选[投影矩阵的某一行](qwen4-inference/inference-3d.html#flow-4)，再看[短卷积窗口](qwen4-inference/inference-3d.html#flow-4-conv)从上方取了哪些格子。
 
