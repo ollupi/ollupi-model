@@ -9,6 +9,12 @@
 - 推理性能（吞吐、首 token 延迟、解码速度）
 - 内存 / 显存占用（量化、KV cache 管理、批处理策略）
 
+## Qwen4 推理流程
+
+[在线体验 Qwen4 交互动画](https://ollupi.github.io/ollupi-model/)从「我喜欢人工智能」开始，用 13 节、146 个步骤演示 Qwen4 怎样生成下一个 token。也可以[下载独立 HTML 文件](https://github.com/ollupi/ollupi-model/raw/refs/heads/main/notes/qwen4-inference/inference-3d.html)离线操作。
+
+[推理笔记](notes/qwen4-inference.md)记录张量形状、手算示例和 Splash 源码位置。也可以单独查看[四条残差流的写回演示](notes/qwen4-inference/residual.html)。
+
 ## Splash 本机调优
 
 [交互图](notes/2026-12-22-splash-m6/index.html)可以切换输入行数、专家格式和路由分布。[实验记录与复现步骤](notes/2026-12-22-splash-m6.md)说明如何把一次预填充中的专家投影从两次 GPU 调度合成一次。实验补丁只在独立构建中运行。

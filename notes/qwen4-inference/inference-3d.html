@@ -1,0 +1,2015 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen4 推理图解 · 三维实验室</title>
+<meta name="description" content="跟着「我喜欢人工智能」这句话，从分词、Embedding、GDN 和 MoE，一步步看到 Qwen4 怎样生成下一个 token。">
+<meta property="og:url" content="https://ollupi.github.io/ollupi-model/">
+<meta property="og:title" content="Qwen4 怎样生成下一个 token？">
+<meta property="og:description" content="13 节交互动画，146 个步骤。切换查询向量、追踪专家贡献，试试普通解码和 DFlash2。">
+<meta name="twitter:card" content="summary">
+<style>
+:root{--ink:#202e40;--sub:#536375;--gold:#ffc452;--blue:#a5d9ff;--mint:#98e4ca;--purple:#c7bcff;--paper:#fffefa;--line:#dcdedb}
+*{box-sizing:border-box}body{margin:0;background:#f7f6f0;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button,select{cursor:pointer;color:inherit;font:inherit;touch-action:manipulation}
+button{background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;border-radius:9px;transition:background .15s,transform .15s}
+button:hover{background:#eaece9}button:active{transform:translateY(1px)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,#scene:focus-visible{outline:3px solid #2277b4;outline-offset:3px}
+svg{flex-shrink:0;display:block}header{border-bottom:1px solid #d8d9d6;background:var(--paper)}
+.wrap{max-width:1290px;width:94%;margin:auto}header .wrap,.row,.split,.tools,.brand,.keys,.key,.under{display:flex;align-items:center}
+header .wrap{min-height:81px;justify-content:space-between;gap:12px}.brand{gap:12px}.brand strong{font-size:22px;letter-spacing:-.5px}
+.badge{border:1px solid #dfe2df;background:#f6f7f5;font:600 12px ui-monospace,monospace;border-radius:6px;padding:4px 7px;white-space:nowrap;color:var(--sub)}
+.tabs{display:flex;background:#f0f1ed;border:1px solid #d9dcd7;border-radius:12px;padding:4px;gap:4px}
+.tabs button{padding:8px 21px;font-size:15px}.tabs [aria-pressed=true]{background:var(--ink);color:white}
+main.wrap{display:grid;grid-template-columns:231px minmax(0,1fr);gap:27px;margin:32px auto 16px}
+aside{min-width:0;display:flex;flex-direction:column;gap:20px}
+.side{background:var(--paper);border:1px solid #d8d9d5;border-radius:16px;padding:16px 11px 12px}
+.split{justify-content:space-between;gap:12px}
+.side h2{font-size:14px;margin:2px 8px 13px;color:#586775}
+#nav{display:flex;flex-direction:column;gap:3px}
+#nav button{width:100%;justify-content:flex-start;text-align:left;gap:12px;white-space:nowrap;border:1.5px solid transparent;font-size:15px;padding:10px 12px;font-weight:500}
+#nav svg{width:32px;height:31px}
+#nav button[aria-current=true]{background:#fff2c9;border-color:var(--ink);box-shadow:1px 2px var(--ink);font-weight:700}
+#nav button[aria-current=true]::after{content:'›';margin-left:auto;font-size:20px;line-height:1}
+#nav.flow button{padding:6px 10px;gap:9px;font-size:14px}
+.num{font:600 12px ui-monospace,monospace;color:#63707d}
+#jump{margin-top:15px;padding:12px 9px;width:100%;background:#e7f5ff;border:1px solid #a8cce3}#jump:hover{background:#d3ecff}
+.tips{padding:0 9px;color:var(--sub);font-size:13px;line-height:1.8}
+.tips b{color:var(--ink)}.tips p{margin:5px 0}
+kbd{border-radius:5px;border:1px solid #ccd1d4;padding:2px 5px;background:white;font:12px system-ui}
+article{min-width:0}.heading{margin:2px 0 19px}.row{gap:12px;flex-wrap:wrap}
+.eyebrow{font-size:13px;letter-spacing:1px;color:#47617a;font-weight:650}
+h1{font-size:clamp(25px,2.4vw,34px);line-height:1.25;letter-spacing:-.5px;margin:7px 0 8px}
+#sub{margin:0;font-size:16px;color:var(--sub)}
+.board{overflow:hidden;background:var(--paper);border:2px solid var(--ink);box-shadow:4px 5px 0 var(--ink);border-radius:19px}
+.stage{background:radial-gradient(#dcd8c9 .8px, transparent .9px) 0 0/16px 16px,#fffcf1}
+.tools{justify-content:space-between;gap:10px;padding:17px 20px 0}.keys{gap:16px;flex-wrap:wrap}
+.key{font-size:13px;gap:6px;font-weight:500}
+.key.param{font-weight:700;color:#5837a0}
+.key i{width:13px;height:13px;border:1.5px solid var(--ink);border-radius:4px;display:inline-block}
+.view{display:flex;border-radius:9px;border:1px solid #aaaead;padding:3px;background:white;flex-shrink:0}
+.view button{font-size:13px;padding:4px 10px;border-radius:6px}
+.view [aria-pressed=true]{background:var(--ink);color:white}
+#scene canvas{display:block;width:100%;pointer-events:none}
+#scene{display:block;width:100%;touch-action:none;cursor:grab;user-select:none}
+#scene:active{cursor:grabbing}.hint{font-size:12px;text-align:center;color:#66727c;padding:0 4px 14px}
+.equation{padding:17px 23px;min-height:80px;border-block:1px solid #dedace;background:#fff9e7;display:flex;gap:15px;align-items:center}
+#tag{background:#ffda81;font-weight:650;border:1.5px solid var(--ink);border-radius:7px;white-space:nowrap;padding:4px 9px;line-height:1.5}
+#eq{font-size:clamp(15px,1.4vw,18px);font-weight:550;letter-spacing:.1px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.controls{padding:18px 22px;display:flex;align-items:center;gap:11px}
+.controls button{padding:6px}#play{background:var(--gold);border:1.6px solid var(--ink);width:43px;height:43px;flex-shrink:0;border-radius:50%;box-shadow:1px 2px var(--ink)}
+#play:hover{background:#ffda75}
+input[type=range]{min-width:35px;width:100%;flex:1;accent-color:var(--ink);cursor:pointer}
+select{border:1px solid #d2d6d7;background:var(--paper);border-radius:7px;padding:5px;font-size:14px}
+#counter{white-space:nowrap;color:var(--sub);font:600 13px ui-monospace,monospace}
+.under{justify-content:space-between;gap:12px;margin:22px 1px 0;color:#5f6a73;font-size:13px}
+.under button{font-size:14px;white-space:nowrap;padding:8px 11px;border:1px solid #c6cccd;background:var(--paper);color:var(--ink)}
+.under button:hover{background:#fff1c6}
+#auto{display:inline-flex;align-items:center;gap:5px;font-size:14px;white-space:nowrap}
+#auto input{accent-color:var(--ink);width:16px;height:16px}
+footer{display:flex;justify-content:space-between;padding:13px 0 24px;color:#68737e;font-size:12px;gap:15px}a{color:#345c7b}
+@media(max-width:1000px){main.wrap{grid-template-columns:193px minmax(0,1fr);gap:18px}.tools{padding:13px 12px 0}.keys{gap:10px}.controls{gap:6px;padding:14px}.badge{display:none}#nav button{gap:8px;padding:8px}#nav.flow button{font-size:13px;gap:6px;padding:6px}.equation{padding:12px}.tabs button{padding:8px 12px}}
+@media(max-width:800px){main.wrap{display:block;margin-top:14px}.side{padding:0;border:0;background:transparent}.side h2,#jump,.tips{display:none}#nav{flex-direction:row;overflow:auto;padding:2px 2px 7px;scrollbar-width:thin;gap:7px}#nav button,#nav.flow button{width:auto;background:white;padding:5px 10px;border:1px solid #d9dcdb;font-size:14px}#nav svg{width:23px;height:23px}#nav button[aria-current=true]::after{display:none}.heading{margin:13px 1px 12px}#sub{font-size:14px}.brand strong{font-size:19px}header .wrap{min-height:65px}.brand{gap:6px}.brand svg{width:34px}.tabs button{font-size:14px;padding:6px 10px}.under{margin-top:15px}footer{flex-wrap:wrap}.board{box-shadow:2px 3px var(--ink)}}
+@media(max-width:600px){.tabs svg{display:none}.tabs{gap:0;padding:3px}.tabs button{font-size:13px;padding:6px 8px}.brand strong{font-size:16px}header .wrap{gap:4px}.tools{flex-wrap:wrap;gap:6px;padding:10px 10px 0}.keys{gap:8px}.key{font-size:11px;gap:3px}.key i{height:10px;width:10px}.view button{font-size:11px;padding:4px 6px}.controls{gap:4px;padding:12px 9px}.controls button{padding:4px}#play{width:35px;height:35px}.equation{min-height:90px;align-items:flex-start;flex-direction:column;gap:5px}.equation #tag{font-size:12px;padding:2px 7px}#counter{font-size:11px}#eq{font-size:14px}.controls select{padding:4px 1px;font-size:12px}.under{flex-wrap:wrap;gap:7px}.under button{font-size:13px}.hint{font-size:11px;padding:0 3px 7px}.eyebrow{font-size:12px}h1{font-size:24px}.under span{font-size:12px}footer{gap:4px}}
+#scene{margin:auto}
+@media(min-width:801px) and (max-height:970px){
+ header .wrap{min-height:66px}main.wrap{margin-top:19px}.heading{margin:0 0 13px}
+ h1{font-size:28px;margin:4px 0 5px}#sub{font-size:15px}.controls{padding:12px 19px}
+ .equation{min-height:66px;padding:11px 19px}.tools{padding:12px 18px 0}.hint{padding-bottom:8px}
+ .under{margin-top:15px}.side{padding-top:11px}#nav button{padding-block:7px}
+ #nav.flow button{padding-block:5px}.tips{display:none}
+ #scene{max-width:min(100%,max(660px,calc((100vh - 458px) * 2.425)))}
+}
+@media(max-width:600px){.hint{display:none}.tools{padding-top:8px}.heading{margin:8px 1px 9px}#sub{font-size:13px}h1{margin:4px 0}.equation{min-height:82px}#nav{padding-bottom:4px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+#record{margin-top:16px;border:1px solid #d3d7d5;background:var(--paper);border-radius:10px;padding:10px 15px;color:var(--sub);font-size:14px}
+#record summary{cursor:pointer;color:var(--ink);font-weight:600}
+#record pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#f4f5f3;color:var(--ink)}
+#record mark{background:#ffe29a}
+#track:not([hidden]){display:flex;align-items:center;justify-content:center;gap:9px;margin:12px auto 3px;font-size:14px}
+#track button{padding:6px 12px;background:#fffef9;border:1.5px solid var(--ink)}
+#track [aria-pressed=true]{background:var(--gold);box-shadow:1px 2px var(--ink)}
+@media(max-width:600px){#track:not([hidden]){font-size:12px;gap:6px}#track button{padding:5px 7px}}
+[hidden]{display:none!important}
+.journey .heading{min-height:100px}
+.journey .controls{position:relative}
+.journey .equation{min-height:76px}
+.journey #auto{display:none}
+#zoom{padding:5px 10px;font-size:13px;border:1px solid #999;background:white}
+#zoom[aria-pressed=true]{background:var(--ink);color:white}
+.journey #track{margin:0}
+.journey #track button{font-size:12px;padding:3px 6px}
+.journey .tools{flex-wrap:wrap}
+.journey .view{margin-left:auto}
+.journey #counter{font-size:12px}
+@media(max-width:1000px){.journey .heading{min-height:115px}.journey .equation{min-height:93px}}
+@media(max-width:650px){.journey .tools{justify-content:center;min-height:70px}.journey .keys,.journey #track{width:100%;justify-content:center}.journey .view{margin-left:0}.journey #track{font-size:11px}.journey #track button{padding:2px 5px}.journey #zoom{padding:3px 6px;font-size:11px}.journey #counter{font-size:10px}.journey .heading{min-height:105px}.journey h1{font-size:19px}.journey #scene{max-width:min(100%,max(283px,calc((100svh - 465px) * .92)))}}
+/* 固定画布。所有位置只取决于窗口尺寸，不随时间轴变化。 */
+#fit{font-size:13px;border:1px solid #aeb6be;background:white;padding:5px 10px}
+#fit[aria-pressed=true]{background:var(--ink);color:#fff}
+.journey .tools{min-height:49px;padding:6px 13px;gap:8px;background:#fffefa;border-bottom:1px solid var(--line)}
+.journey #track{font-size:13px}
+.journey .heading,.journey .hint{display:none}
+.journey header .wrap{min-height:61px}
+.journey main.wrap{margin-top:12px}
+.journey .controls{padding:9px 16px}
+.journey .equation{min-height:58px;padding:8px 16px}
+.journey #eq{font-size:15px}
+.journey .under{margin-top:11px}
+.journey .stage #scene{max-width:100%}
+.journey #scene{touch-action:pan-y;overflow-anchor:none}
+.journey.detail main.wrap{display:block;max-width:960px;width:99%}
+.journey.detail aside{display:none}
+.fit #scene{cursor:pointer}
+.fit main.wrap{display:block;max-width:1200px}
+.fit aside{display:none}
+.journey:not(.fit) .board{overflow:visible}
+.journey:not(.fit) .stage{border-radius:17px 17px 0 0}
+.journey:not(.fit) .tools{position:sticky;top:0;z-index:2;box-shadow:0 1px #ccc;border-radius:17px 17px 0 0}
+.journey:not(.fit) .controls{background:var(--paper);border-radius:0 0 17px 17px;position:sticky;bottom:0;z-index:1;box-shadow:0 -1px var(--line)}
+.journey:not(.fit) .equation{position:sticky;bottom:61px;z-index:1}
+.journey:not(.fit) aside{position:sticky;top:10px;align-self:start;max-height:calc(100vh - 20px);overflow:auto}
+.journey:not(.fit) .tips{display:none}
+#locate{display:none}
+.journey:not(.fit) #locate{display:inline-flex;font-size:13px;padding:5px 7px;color:#225a4b;background:#e1f6ee}
+@media(max-width:1000px){
+ .journey:not(.fit):not(.detail) .keys{width:100%;justify-content:center}
+}
+@media(max-width:400px){
+ .journey:not(.fit):not(.detail) .tools{padding-inline:3px;column-gap:4px}
+ .journey:not(.fit) #locate{font-size:12px;padding-inline:4px}
+}
+@media(max-width:800px){
+ .journey:not(.fit) aside{position:static}.journey .tools{justify-content:center;gap:5px 8px}
+ .journey .keys,.journey #track{width:100%;justify-content:center}
+ .journey .view{margin-left:0}.journey #eq{font-size:13px}
+ .journey .equation{min-height:69px}
+ .journey .controls{padding:8px}
+ .journey:not(.fit) .equation{bottom:58px}
+ .journey #zoom,#fit{font-size:12px;padding:4px 7px}
+}
+@media(max-width:600px){
+ .journey .tools{min-height:74px}
+ .journey .equation{min-height:98px;padding:8px 12px}
+ .journey:not(.fit) .equation{bottom:51px}
+ .journey .controls{gap:3px}
+ .journey #track button{padding:2px 5px}
+}
+@media(max-width:600px) and (max-height:755px){
+ .fit header .wrap{min-height:46px}
+ .fit main.wrap{margin-top:4px}
+ .fit .keys{display:none}.fit .tools{min-height:36px;padding:3px}
+ .fit .equation{flex-direction:row;padding:5px 8px;min-height:73px;align-items:center}
+ .fit #tag{font-size:11px}.fit #eq{font-size:12px}
+}
+
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg viewBox="0 0 48 48" width="45" height="45" stroke="#202e40" stroke-width="2.2" stroke-linejoin="round"><path fill="#a5d9ff" d="M3 31 24 20 45 31 24 43Z"/><path fill="#98e4ca" d="M3 23 24 12 45 23 24 35Z"/><path fill="#ffc452" d="M3 15 24 4 45 15 24 27Z"/><path d="m14 10 21 11M14 21 35 10"/></svg><strong>Qwen4 推理图解</strong><span class="badge">35B-A3B</span></div>
+<div class="tabs"><button id="lab"></button><button id="flow"></button></div>
+</div></header>
+<main class="wrap">
+<aside><div class="side">
+<h2 id="navtitle" class="split"></h2><nav id="nav" aria-label="选择演示"></nav>
+<button id="jump"></button>
+</div><div class="tips"><b>操作提示</b><p>拖动画面旋转，双击复位。<br><kbd>←</kbd> <kbd>→</kbd> 逐步查看，<kbd>空格</kbd> 播放或暂停。</p></div>
+</aside>
+<article>
+<div class="heading"><div class="eyebrow" id="over"></div><h1 id="title"></h1><p id="sub"></p></div>
+<div class="board">
+<div class="stage">
+<div class="tools"><div id="keys" class="keys"></div>
+<div class="view"><button id="iso">立体</button><button id="flat">正视</button></div><button id="locate" title="滚动到正在讲解的步骤">定位当前</button><button id="fit">适应全图</button><button id="zoom">放大细节</button></div>
+<div id="track" hidden>追踪一行<button id="row1" aria-pressed="false">1 · 我喜欢</button><button id="row2" aria-pressed="true">2 · 人工智能</button></div>
+<div id="scene" aria-label="可拖动旋转的三维演示" tabindex="0"></div>
+<div class="hint">拖动旋转 · 双击复位 · 拖动下方进度条查看每一步</div>
+</div>
+<div class="equation"><span id="tag"></span><div id="eq" aria-live="polite"></div></div>
+<div class="controls">
+<button id="play" aria-label="播放"></button><button id="back" aria-label="前一步"></button>
+<input id="slider" type="range" min="0" max="1000" value="0" aria-label="本节播放进度">
+<button id="ahead" aria-label="后一步"></button>
+<span id="counter"></span><select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+</div>
+</div>
+<div class="under"><span id="note"></span><label id="auto"><input type="checkbox" id="chain">连播</label><button id="next"></button></div>
+<details id="record" hidden><summary>对照本机记录 · 加上聊天模板后共 25 个 token</summary>
+<p>本例只发送一条用户消息，关闭思考，不带工具。模板末尾紧跟结束标签，没有额外换行。</p>
+<pre>&lt;|im_start|&gt;system
+Reasoning effort is set to off.&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+<mark>我喜欢人工智能</mark>&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+&lt;think&gt;&lt;/think&gt;</pre>
+<p>对整段模板调用 <code>tokenizer.encode(text, add_special_tokens=False).ids</code>，得到以下整数。</p>
+<pre>[248045, 8678, 198, 24342, 286, 4879, 369, 716, 310, 974, 13, 248046, 198, 248045, 846, 198,
+ <mark>111721, 109015</mark>,
+ 248046, 198, 248045, 74455, 198, 248068, 248069]</pre>
+<p>本机 Splash 的 tokenizer.json 和 GGUF 分词器返回相同的 ID。下方是从 Qwen4-35B-A3B UD-Q4_K_XL 的 token_embd.weight 读取的两行数据，按 IQ4_NL 反量化，首尾各取三个数，保留六位小数。</p>
+<pre>我喜欢   E[111721] = [0.007089, 0.007089, 0.021064, …, 0.005848, 0.005848, 0.002658]
+人工智能 E[109015] = [0.003841, 0.003841, 0.018821, …, 0.013576, −0.018588, −0.000209]</pre>
+<p>主动画只取本次记录中的两个正文 token，重新编号为第 1、2 行。ID 和词向量来自上面的记录，后续计算与生成内容用于教学。</p></details>
+</article>
+</main>
+<footer class="wrap"><span>Splash 1.9.0 · Qwen4-35B-A3B · 播放速度与真实耗时无关</span><a href="../qwen4-inference.md">查看推理笔记 ↗</a></footer>
+<script>
+'use strict';
+if(location.hostname==='ollupi.github.io'){
+ document.querySelector('footer a').href='https://github.com/ollupi/ollupi-model/blob/main/notes/qwen4-inference.md';
+}
+const $=id=>document.getElementById(id), cv=$('scene');
+let ctx;
+const ink='#202e40',blue='#a5d9ff',mint='#98e4ca',violet='#c7bcff',gold='#ffc452',pale='#f3f1e8',sky='#e5f3fc',gray='#5f7080',white='#fffefa';
+const purple='#56349d',lavender='#ede6ff';
+const icons={
+ lab:'M12 2 2 7 12 12 22 7Z M2 12l10 5 10-5M2 17l10 5 10-5',
+ flow:'M5 4h10a4 4 0 1 1 0 8H9a4 4 0 1 0 0 8h10m-3-3 3 3-3 3',
+ next:'M4 12h16m-6-6 6 6-6 6',play:'M7 4 20 12 7 20Z',pause:'M6 5h4v14H6zm8 0h4v14h-4z',
+ back:'M5 5v14M19 5 9 12l10 7Z',ahead:'M19 5v14M5 5l10 7-10 7Z',replay:'M4 11a8 8 0 1 1 2 7M4 4v7h7'
+};
+function icon(id){return '<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="'+(['pause','play','ahead','back'].includes(id)?'currentColor':'none')+'"><path d="'+icons[id]+'"/></svg>'}
+function glyph(i){
+ const rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="1.5" fill="'+c+'"/>';
+ const row=(x,y,n,c)=>Array.from({length:n},(_,k)=>rect(x+k*8,y,8,7,Array.isArray(c)?c[k]:c)).join('');
+ const sheet=(x,y,c)=>'<path fill="'+c+'" d="M'+x+' '+y+'l13-6 13 6-13 6Z"/>';
+ return '<svg viewBox="0 0 36 34" stroke="'+ink+'" stroke-width="1.55" stroke-linejoin="round">'+[
+ row(2,14,4,[blue,gold,blue,blue]),
+ row(6,7,3,blue)+row(6,14,3,gold)+row(6,21,3,blue),
+ sheet(5,25,violet)+sheet(5,18,blue)+sheet(5,11,gold),
+ rect(2,5,13,24,blue)+rect(2,13,13,7,gold)+rect(21,5,13,24,violet)+rect(24,5,6,24,gold),
+ rect(4,4,20,20,blue)+rect(12,11,20,20,mint)+rect(12,11,7,7,gold),
+ row(2,18,4,[blue,gold,gold,gold])+'<path fill="none" d="M6 11h22l-4-4m4 4-4 4"/>',
+ rect(3,4,18,22,mint)+rect(6,8,18,22,mint)+row(7,22,3,gold)
+ ][i]+'</svg>';
+}
+const lab=[
+ ['向量','一个 token，2,048 个数','用「人工智能」的 ID 查表，得到一个向量。点选方块，看它是这个向量里的第几个数。',6],
+ ['二维矩阵','把向量排成一张表','上下找 token，左右找特征。高亮一行，就取出了一个位置的向量。',2],
+ ['三维张量','把四条残差流叠起来','每张板是一条流。四张板的同一行、同一列，对应同一位置、同一特征。',4],
+ ['矩阵乘法','一行乘一列，得到一个数','取出 X 的一行和 W 的一列，逐对相乘再相加，结果写入 Y 的一个格子。',9],
+ ['逐元素相乘','相同坐标，直接相乘','两张板形状相同。每对格子独立计算，互相不求和。',9],
+ ['短卷积','窗口沿 token 顺序滑动','看 GDN 的一个通道。窗口只拿当前位置和前三个位置，乘以同一组系数再求和。',6],
+ ['缓存追加','保留旧行，追加新行','记录每个位置的 K 和 V。解码时只写入新位置，读取范围随之增长。',5]
+];
+// 对照 Splash runtime/metal/kernels/prefill/gdn.metal 的逐行递推。
+// S 的行对应值分量，列对应键分量。独立二维例子，列向量记法，不模拟 BF16 舍入。
+const memorySteps=[
+ ['keep','保留旧状态','P = d × S',1],
+ ['lookup','用 K 查旧值','m = P K',2],
+ ['err','算出差值','V − m',1],
+ ['scale','控制写入量','δ = β (V − m)',1],
+ ['outer','展开外积','U = δ Kᵀ',2],
+ ['write','更新记忆','S = P + U',2],
+ ['read','用 Q 读取','y = S Q',2]
+];
+const memoryRoad=[['初始记忆','memory','S₀ = 0',1],
+ ...[1,2].flatMap(t=>memorySteps.map(([key,label,formula,len])=>
+  ['位置 '+t+' · '+label,key+t,formula,len,{t,key}]))];
+const memoryOptions={
+ d:[1,.5],k:[[0,1],[1,0],[.6,.8]],beta:[1,.5],q:[[1,0],[0,1],[.5,.5]]
+};
+const choice={d:0,k:0,beta:0,q:0};
+const fmt=n=>String(+n.toFixed(5)).replace('-','−');
+const numArg=n=>n<0?'('+fmt(n)+')':fmt(n);
+const pair=v=>'['+v.map(fmt).join(', ')+']';
+const col=v=>v.map(n=>[n]);
+const matvec=(A,x)=>A.map(row=>row.reduce((s,v,j)=>s+v*x[j],0));
+function memoryStep(S,k,v,q,d,beta){
+ const P=S.map(row=>row.map(x=>x*d));
+ const m=matvec(P,k);
+ const diff=v.map((x,i)=>x-m[i]);
+ const delta=diff.map(x=>beta*x);
+ const U=delta.map(x=>k.map(z=>x*z));
+ const next=P.map((row,i)=>row.map((x,j)=>x+U[i][j]));
+ return {S,k,v,q,d,beta,P,m,diff,delta,U,next,y:matvec(next,q)}
+}
+const firstMemory=memoryStep([[0,0],[0,0]],[1,0],[3,2],[1,0],1,1);
+function secondMemory(){
+ const value=key=>memoryOptions[key][choice[key]];
+ return memoryStep(firstMemory.next,value('k'),[1,4],value('q'),value('d'),value('beta'))
+}
+const memoryRows=[null,firstMemory,secondMemory()];
+const subscript=['₀','₁','₂'];
+function describeMemory({item,part}){
+ if(item.kind==='memory'){
+  report('初始记忆','新序列没有历史，从全零的 S₀ 开始。这里只看一个值头，另取二维数字演示，真实状态是 128 × 128。');return
+ }
+ if(item.kind==='matrix'){
+  report('逐头归一化','沿用刚才的读数。这里只演示一个二维头，设归一化权重为 1、门控输入为 0，改变 Q₂ 后这里也会更新。');return
+ }
+ if(!item.mem){
+  report('输出投影','两个位置各自读出一行。每头做归一化和输出门控，再拼接 32 个头，投影回 2,048 维。');return
+ }
+ const {t,key}=item.mem,a=memoryRows[t],i=Math.floor(part),s='S'+subscript[t];
+ const info={
+  keep:()=> '把 S'+subscript[t-1]+' 的每个数乘 '+fmt(a.d)+'，得到 P。保留比例 d 由当前输入和模型参数算出。',
+  lookup:()=> 'P 的第 '+(i+1)+' 行与 K 点积，得到 m 的第 '+(i+1)+' 个数 '+fmt(a.m[i])+'。这是写入前沿 K 已有的值。',
+  err:()=> '当前 V 是 '+pair(a.v)+'，查到的是 '+pair(a.m)+'。逐格相减得到 '+pair(a.diff)+'。',
+  scale:()=> '写入比例 β = '+fmt(a.beta)+'，只写差值的 '+a.beta*100+'%。修正向量 δ = '+pair(a.delta)+'。',
+  outer:()=> '第 '+(i+1)+' 列取整条 δ 乘 '+fmt(a.k[i])+'，得到 '+pair(a.U.map(r=>r[i]))+'。外积保留每一格，不做求和。',
+  write:()=> '第 '+(i+1)+' 列把 P 和 U 对应的格子相加。'+(a.k[i]===0?'这一列增量为零，保留 P 的值。':'更新后这一列是 '+pair(a.next.map(r=>r[i]))+'。'),
+  read:()=> s+' 第 '+(i+1)+' 行与 Q 点积得到 '+fmt(a.y[i])+'。'+(t===1?'读出的 y₁ 送往输出，S₁ 留给第二个位置。':'切换 Q 只改变读数，S₂ 保持不变。')
+ };
+ report('位置 '+t+' · '+memorySteps.find(step=>step[0]===key)[1],info[key]())
+}
+
+const flow=[
+ ['输入到向量','「我喜欢人工智能」怎样变成模型输入？','教学示例仅保留正文的两个 token。Embedding 再用每个 ID 查出 2,048 个数。',6],
+ ['复制 4 份输入矩阵 X','复制 4 份输入矩阵 X','Embedding 得到的整张矩阵 X 会写入每条流。切换正文 token，观察同一行在四份矩阵中的位置。',3],
+ ['第一次混合','第 1 层 · 从四条流读出一份输入','四条流已经初始化。各流归一化并乘读取门值，再按相同坐标混合。',8],
+ ['GDN','第 1 层 · 投影、短卷积与记忆','用 K 查出原有的值，按与 V 的差值更新状态 S，再用 Q 读出结果。',0],
+ ['残差写回','把更新量加回四条流','每条流先保留原值，再乘各自的写入系数加入 GDN 的结果。四份数值开始不同。',4],
+ ['专家路由','每个位置选 8 位专家','第二次混合后，Router 为「人工智能」算出 256 个分数，选最高的 8 个。共享专家另算。',6],
+ ['专家计算','进入 7 号专家','把选到同一专家的行排在一起。每行独立计算，按原位置汇总后再写回四条流。',4],
+ ['第 2 层 · PLE','用相邻 ID 补充信息','第 2 层在 GDN 前多一次查表。相邻两个和三个 token 的组合各查 8 个向量。',3],
+ ['第 4 层 · Attention','「人工智能」能看到哪些位置？','第 3 层继续 GDN 和 MoE。第 4 层用 Attention 读取可见位置的 K、V，再进入 MoE。',4],
+ ['走完 40 层','每四层一组，共十组','每组前 3 层用 GDN，第 4 层用 Attention。每层都有 MoE，只有第 2 层加入 PLE。',10],
+ ['第一个新 token','第 2 行预测第 3 个 token','最后一次混合四条流。正文最后一行的向量已经包含前文信息，用它给词表打分。',3],
+ ['逐个解码','用「你」预测下一个 token','普通 Decode 只送入第 3 个 ID。读旧状态，计算新的一行，重新走完 40 层。',4],
+ ['DFlash2','另一种解码方式 · DFlash2','回到相同的第 3 个 ID。草稿模型提议多个候选，主模型验证，最后将接受的 ID 还原为文本。',4]
+];
+
+
+// 正交相机。每格有真实的 (x,y,z) 顶点，旋转后按远近画出可见面。
+let hits=[],pointerStart;
+let yaw=.39,pitch=.87,small=false,W,H,mode=0,index=3,time=0,playing=false,prev=0;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),pad=x=>String(x).padStart(2,'0');
+const mix=(a,b,t)=>a+(b-a)*t;
+function tint(hex,n){return 'rgb('+[1,3,5].map(i=>Math.round(mix(parseInt(hex.slice(i,i+2),16),n>0?255:0,Math.abs(n)))).join(',')+')'}
+function polygon(pts,c,stroke=ink,w=1.55){
+ ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=c;ctx.fill();
+ if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}
+}
+function line(x,y,X,Y,c=ink,w=2){
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()
+}
+function txt(s,x,y,size=20,c=ink,b=600,max=Infinity){
+ ctx.font=b+' '+size+'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif';
+ ctx.fillStyle=c;ctx.textBaseline='middle';ctx.textAlign='center';
+ ctx.fillText(s,x,y,Math.min(1900,max))
+}
+function box(x,y,w,h,c=white,r=9,stroke=ink,lw=1.8){
+ ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,r);ctx.fillStyle=c;ctx.fill();
+ if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}
+}
+function chip(x,y,text,w=112,c=white,size=20,h=44){
+ box(x+2,y+3,w,h,ink,9);box(x,y,w,h,c,9);txt(text,x,y,size,ink,650,w-10)
+}
+function arrow(a,b,f=0){
+ let [x,y]=a,[X,Y]=b,ang=Math.atan2(Y-y,X-x);
+ ctx.save();ctx.translate(x,y);ctx.rotate(ang);const l=Math.hypot(X-x,Y-y);
+ line(0,0,l,0,ink,2.2);line(l-9,-6,l,0);line(l-9,6,l,0);
+ if(f>0&&f<1)box(l*f,0,11,11,gold,4,ink,1.5);ctx.restore()
+}
+function grid(cx,cy,m,n,fill,opt={}){
+ const {gap=2.2,z=0,wide=270,tall=236,unit=63,stack=0,labels=null,lift=0}=opt;
+ const a=Math.cos(yaw),b=Math.sin(yaw),s=Math.sin(pitch),c=Math.cos(pitch);
+ const u=Math.min(unit,wide/(n*a+m*Math.abs(b)),tall/((m*a+n*Math.abs(b))*s+(.28+stack)*c));
+ const project=(x,y,h)=>[cx+(a*x-b*y)*u,cy+((b*x+a*y)*s-(h-stack/2)*c)*u];
+ const cells=[];
+ for(let i=0;i<m;i++)for(let j=0;j<n;j++)cells.push({i,j,d:i*a+j*b});
+ cells.sort((p,q)=>p.d-q.d);
+ const d=.5-Math.min(.065,gap/(u*2)),depth=.24;
+ const faces=cells.map(({i,j})=>{
+   const x=j-(n-1)/2,y=i-(m-1)/2,t=fill(i,j),h=z+(t===gold?lift:0);
+   const q=k=>[project(x-d,y-d,k),project(x+d,y-d,k),project(x+d,y+d,k),project(x-d,y+d,k)];
+   return {i,j,t,top:q(h+depth),base:q(h),mid:project(x,y,h+depth)}
+ });
+ const sw=clamp(u*.032,.9,1.95);
+ for(const cell of faces)polygon(cell.base.map(([x,y])=>[x+3,y+6]),'rgba(40,48,56,.14)',null);
+ for(const {i,j,t,top:T,base:B,mid} of faces){
+   if(c>.01){
+    const k=b<0?3:1,l=(k+1)%4;
+    polygon([B[k],B[l],T[l],T[k]],tint(t,-.29),ink,sw);
+    polygon([B[2],B[3],T[3],T[2]],tint(t,-.17),ink,sw)
+   }
+   polygon(T,t,ink,sw);
+   const target=opt.pick?.(i,j);
+   if(target!=null)hits.push([T,target]);
+   if(opt.mark?.(i,j)){
+     const inner=T.map(([x,y])=>[mix(x,mid[0],.15),mix(y,mid[1],.15)]);
+     polygon(inner,'#fff1aa',ink,1.7)
+   }
+   if(u>23&&s>.45)line(T[0][0]+2,T[0][1]+2,T[1][0]-2,T[1][1]+2,'rgba(255,255,255,.68)',1.6);
+   const v=labels&&labels(i,j);
+   if(v!=null&&v!=='')txt(v,...mid,Math.min(25,u*.45,Math.max(12,u*s*.59)),ink,650,u*.9)
+ }
+ return {project,u}
+}
+function place(k){
+ return small?[[125,127],[425,127],[275,418]][k]:[[159,183],[480,183],[801,183]][k]
+}
+function label(k,n,l){
+ const [x,y]=place(k);txt(n,x,y+(small?108:145),small?20:22,ink,700,small?239:290);
+ txt(l,x,y+(small?137:176),small?17:18,gray,550,small?239:302)
+}
+function tile(k,r,c,f,n,l,o={}){
+ const [x,y]=place(k);grid(x,y,r,c,f,{wide:small?214:260,tall:small?172:228,...o});label(k,n,l)
+}
+function op(a,b,phase=0){
+ if(small){
+   if(a==='→')arrow([245,126],[300,126],phase);else txt(a,275,125,32);
+   if(b==='→')arrow([275,276],[275,321],phase);else txt(b,275,295,30)
+ }else for(const [i,v] of [a,b].entries()){
+   const x=i?640:320;
+   if(v==='→')arrow([x-23,175],[x+23,175],phase);else txt(v,x,179,38)
+ }
+}
+function report(tag,eq){
+ if($('tag').textContent!==tag)$('tag').textContent=tag;
+ if($('eq').textContent!==eq)$('eq').textContent=eq
+}
+const same=c=>()=>c,hl=(row,c=blue)=>(i)=>i===row?gold:c;
+// ◆ 只标记来自模型的参数。门值、分数和缓存由这次输入产生。
+function weightTag(x,y,label,w,h=32,size=17){
+ box(x,y,w,h,lavender,7,purple,1.6);
+ txt('◆ '+label,x,y,size,purple,700,w-10)
+}
+// 读取门控的各步共用纵向画布和放大视图。方块代表一组数，行号从 1 开始。
+const gateSteps=[
+ ['按 token 展平','gateFlat','2 × 8192','每个 token 展平后占一行，共 8,192 个数。两行依次对应「我喜欢」和「人工智能」。'],
+ ['矩阵乘法 · 降维','gateDown','2 × 256','上一张矩阵的每行乘同一张降维矩阵。8,192 个特征变成 256 个，仍有 2 行。'],
+ ['除以 4，再做 SiLU','gateAct','2 × 256','每个数先除以 4，再单独计算 SiLU。数值改变，行数和列数保持不变。'],
+ ['矩阵乘法 · 升维','gateUp','2 × 8192','用另一张权重矩阵把每行从 256 维升到 8,192 维。这里算出的是新的数值。'],
+ ['生成读取门值 G','gateOut','2 × 4 × 2048','把 sigmoid 输出拆回四条流。黄色格子都取自「人工智能」这一行的同一列。'],
+ ['逐元素乘门值','gateProduct','2 × 4 × 2048','N 和 G 同流、同行、同列的两个数相乘。点选一条流，查看这一格的算式。'],
+ ['沿四条流取平均','gateMean','2 × 2048','四条流同一格的乘积相加后除以 4，结果写入 H。两个 token 分开算。']
+];
+// 教学数字只对应第二个 token 的同一列。P 是为说明计算画出的中间量。
+const mixValues=[.2,.4,.6,.8].map(g=>({n:2,g,product:2*g}));
+const mixSum=mixValues.reduce((sum,v)=>sum+v.product,0);
+// H 的第三个数接上前一步的平均值，未列出的乘积按 0 演示。
+const exampleH=[[1,2,0],[2,1,mixSum/4]];
+const gdnBranches=[
+ {name:'Q',role:'查询',width:2048,w:[1,0,2],kernel:[.1,.2,.5,1]},
+ {name:'K',role:'键',width:2048,w:[0,1,1],kernel:[.1,.2,-.5,1]},
+ {name:'V',role:'值',width:4096,w:[1,1,2],kernel:[.3,.1,1,1]}
+].map(b=>{
+ const dot=(a,w)=>a.reduce((s,v,i)=>s+v*w[i],0);
+ const projected=exampleH.map(row=>dot(row,b.w));
+ const history=[0,0,0,...projected];
+ const conv=projected.map((_,i)=>dot(history.slice(i,i+4),b.kernel));
+ const activated=conv.map(v=>v/(1+Math.exp(-v)));
+ return {...b,projected,history,conv,activated}
+});
+const gdnSteps=[
+ ...gdnBranches.map((b,i)=>({kind:'project'+b.name,type:'project',b,length:2,
+  label:b.name+' · '+b.role+'投影',shape:'2 × '+b.width,param:'投影矩阵 W_'+b.name,
+  note:['同一张 H 乘三组权重。这里只算 Q 的一列，省略项按 0 处理。',
+        'K 也从 H 出发，独立使用 W_K。Splash 把多组投影合在一次运算中。',
+        'V 使用 W_V，每行输出 4096 个数。图中只展开一列，两个 token 各算一次。'][i]})),
+ ...gdnBranches.map(b=>({kind:'conv'+b.name,type:'conv',b,length:2,
+  label:b.name+' · 短卷积',shape:'2 × '+b.width,param:'每列 4 个系数'})),
+ {kind:'gdnSilu',type:'silu',length:1,label:'逐元素 SiLU',shape:'形状保持不变',
+  note:'短卷积的每个结果单独做 SiLU。图中保留三位小数，省略 BF16 舍入。'},
+ {kind:'gdnHeads',type:'heads',length:1,label:'分头与归一化',shape:'每头 128 维',
+  note:'Q、K 各自按头做 RMS 归一化和缩放。V 直接分头，每两个 V 头共用一组 Q、K。'}
+];
+const gdnBeats=gdnSteps.reduce((n,s)=>n+s.length,0);
+flow[3][3]=gdnBeats+memoryRoad.reduce((sum,s)=>sum+s[3],0)+3;
+const gdnStep=kind=>gdnSteps.find(s=>s.kind===kind);
+function gdnProgress(t){
+ for(const step of gdnSteps){
+  if(t<step.length)return {step,progress:t/step.length};
+  t-=step.length
+ }
+}
+function drawLab(id,t,f){
+ const x=W/2,y=small?H*.44:178;
+ const lift=.06+.12*Math.sin(f*Math.PI);
+ switch(id){
+ case 0:{
+  const v=['−0.08','0.3712','0.19','…','−0.24','0.51','0.1265'];
+  const j=t<3?t:t+1,dim=t<3?t+1:2043+t,cy=small?H/2:204;
+  const top=small?72:38,d=small?184:232,w=small?144:174;
+  chip(x-d,top,'人工智能',w,blue,22);
+  chip(x,top,'ID 109015',w,white,22);
+  chip(x+d,top,'◆ 词嵌入表',w,violet,22);
+  arrow([x-d+w/2+7,top],[x-w/2-6,top]);
+  arrow([x+w/2+7,top],[x+d-w/2-6,top]);
+  const {project}=grid(x,cy,1,7,(_,k)=>k===j?gold:k===3?pale:blue,{
+    wide:W*.91,unit:small?79:119,tall:small?320:216,
+    pick:(_,k)=>k===3?null:k<3?k:k-1,labels:(_,k)=>v[k],lift:lift+.08
+  });
+  const [px,py]=project(j-3,.5,lift+.08),by=small?H-71:H-41;
+  const bx=clamp(px,107,W-107);
+  ctx.setLineDash([4,5]);line(px,py+5,bx,by-21,gray,1.8);ctx.setLineDash([]);
+  chip(bx,by,'第 '+dim+' 个数',180,'#ffebaf',21,39);
+  report('第 '+dim+' 维','E[109015] 的第 '+dim+' 个数是 '+v[j]+'。省略号代表中间的 2,042 个数。');break
+ }
+ case 1:{
+  const pos=['我喜欢','人工智能'];
+  grid(x,y+8,2,7,hl(t),{pick:i=>i,unit:small?62:49,tall:small?405:295,wide:W*.86,lift});
+  txt('列 → 特征',x,small?47:22,20,gray);
+  txt('第 '+(1+t)+' 个位置 · '+pos[t],x,H-30,22);
+  report('第 '+(t+1)+' 行','高亮行的 7 格是同一个位置的 7 个示例特征。示意图显示 2 行、每行 7 个特征。');break
+ }
+ case 2:{
+  const flat=pitch>1.53;
+  for(let j=0;j<4;j++){
+   if(flat){
+     const dx=small?127:176,dy=small?137:87;
+     const cx=x+(j%2?dx:-dx),cy=H/2+(j<2?-dy:dy)-18;
+     grid(cx,cy,2,7,(i,k)=>i===1&&k===5?gold:j===t?blue:sky,{pick:()=>j,wide:2*dx-18,tall:2*dy-45});
+     txt('流 '+(j+1),cx,cy+dy-9,19)
+   }else{
+    const h=1.68;
+    const {project}=grid(x,y+(small?29:19),2,7,(i,k)=>i===1&&k===5?gold:j===t?blue:sky,{pick:()=>j,stack:3*h,z:j*h,wide:W*.67,tall:small?450:334,unit:63});
+    const [px,py]=project(3.5,Math.sin(yaw)<0?1:-1,j*h);
+    const end=x+(small?208:300);
+    line(px,py,end-32,py,gray,1.3);chip(end,py,'流 '+(j+1),64,t===j?gold:white,17,31)
+   }
+  }
+  report('流 '+(t+1),'[位置 × 流 × 特征] = [2 × 4 × 2048]。第三个方向把四张板分开，图中只画部分行列。');break
+ }
+ case 3:{
+  const A=[[1,2,0,3],[2,1,3,1],[3,0,1,2]],B=[[2,1,0],[1,0,2],[0,2,1],[1,1,2]];
+  const r=Math.floor(t/3),c=t%3;
+  const dot=(i,j)=>A[i].reduce((sum,v,k)=>sum+v*B[k][j],0);
+  const picked=(i,j)=>i===r&&j===c;
+  const pair=playing&&f<.8?Math.floor(f*5):-1;
+  tile(0,3,4,hl(r),'输入 X','3 × 4',{pick:i=>i*3+c,mark:(i,j)=>i===r&&j===pair,labels:(i,j)=>A[i][j],lift});
+  tile(1,4,3,(i,j)=>j===c?gold:violet,'◆ 权重 W','4 × 3',{pick:(_,j)=>r*3+j,mark:(i,j)=>j===c&&i===pair,labels:(i,j)=>B[i][j],lift});
+  tile(2,3,3,(i,j)=>picked(i,j)?gold:i*3+j<t?mint:tint(mint,.58),'结果 Y','3 × 3',{pick:(i,j)=>i*3+j,labels:(i,j)=>i*3+j<=t?dot(i,j):'·',lift});
+  op('×','=');
+  report('第 '+(r+1)+' 行 · 第 '+(c+1)+' 列',A[r].map((a,k)=>a+' × '+B[k][c]).join('  +  ')+'  =  '+dot(r,c));break
+ }
+ case 4:{
+  const A=[2,3,4,1,0,5,2,4,1],B=[.5,0,1,.2,.7,.4,1,.5,.1],v=(i,j)=>i*3+j;
+  for(let k=0;k<3;k++)tile(k,3,3,(i,j)=>v(i,j)===t?gold:[blue,sky,mint][k],['候选特征','调节系数','逐格相乘'][k],'3 × 3',{lift,pick:v,labels:(i,j)=>{const n=v(i,j);return k===0?A[n]:k===1?B[n]:n<=t?A[n]*B[n]:'·'}});
+  op('⊙','=');report('对应位置',A[t]+' × '+B[t]+' = '+A[t]*B[t]+'。这里没有一整行与一整列的求和。');break
+ }
+ case 5:{
+  const a=[2,1,3,2,4,1,2,3,1],k=[1,0,2,1],v=j=>k.reduce((s,b,i)=>s+b*a[j+i],0);
+  const lines=[['输入 · 一个通道',9,j=>a[j],j=>j>=t&&j<t+4?gold:blue],['◆ 卷积核 · 4 个系数',4,j=>k[j],()=>violet],['输出 · 完整窗口',6,j=>j<=t?v(j):'·',j=>j===t?gold:mint]];
+  const unit=small?51:69;
+  const z=clamp((f-.76)/.24),slide=t===5?0:z*z*(3-2*z);
+  const tilt=pitch,rot=yaw;pitch=clamp(pitch,.57,Math.PI/2);yaw=clamp(yaw*.09,-.06,.06);
+  const width=unit*Math.cos(yaw);
+  lines.forEach(([name,n,l,col],i)=>{
+    const cy=(i+.5)*H/3+(small?20:16);
+    const off=i===0?0:i===1?(t+slide-2.5)*width:1.5*width;
+    txt(name,x,cy-H/6+(small?-8:2),20,ink,600);
+    grid(x+off,cy,1,n,(_,j)=>col(j),{wide:W-13,tall:260,unit,pick:i===2?(_,j)=>j:null,labels:(_,j)=>l(j),lift:.05});
+  });
+  yaw=rot;pitch=tilt;
+  report('位置 '+(t+4),k.map((w,i)=>a[i+t]+' × '+w).join(' + ')+' = '+v(t)+'（激活前）');break
+ }
+ case 6:{
+  tile(0,5,4,(i)=>i===t?gold:i<t?mint:pale,'K 缓存','逐行追加');
+  tile(1,5,4,(i)=>i===t?gold:i<t?mint:pale,'V 缓存','逐行追加');
+  tile(2,1,5,(_,j)=>j<=t?blue:pale,'当前查询可见范围',(t+1)+' 个位置',{labels:(_,j)=>j+1});
+  op('+','→',f);
+  report('位置 '+(t+1),'已有 '+t+' 行 K、V。本轮追加 1 行，新 Q 可读取 '+(t+1)+' 个位置。');break
+ }
+ }
+}
+
+
+// 教学演示从本机记录中只取两个正文 token。表的索引从 0 开始，提示词位置从 1 开始。
+function describeInput(t){
+ const captions=[
+  ['用户输入','用户发送「我喜欢人工智能」。此时收到的是一条文本消息。'],
+  ['聊天模板','本例省略聊天模板，只保留正文。带模板的完整分词记录可在页面底部展开。'],
+  ['调用分词器','教学示例只取「我喜欢」和「人工智能」两个 token，对应 ID 111721 和 109015。'],
+  ['写入第 1 行','取 E[111721]，把 2,048 个数放到输入矩阵 X 的第 1 行。'],
+  ['写入第 2 行','取 E[109015]，把另一个 2,048 维向量放到 X 的第 2 行。'],
+  ['模型输入','两个 ID 按原顺序查表，得到 2 × 2,048 的输入矩阵。每一行对应一个 token，图中只画部分行列。']
+ ];
+ report(...captions[t])
+}
+// 对应 hyper_connection_init。板面沿位置和特征两个轴缩绘，板间距只用于展示流维度。
+let trackedRow=2;
+for(const n of [1,2])$('row'+n).onclick=()=>{
+ trackedRow=n;
+ for(const r of [1,2])$('row'+r).setAttribute('aria-pressed',r===n);
+ render()
+};
+// 沿流轴画四个切片。按每层的可用高度限制投影深度，避免遮住下层。
+function streamStack(x,y,w,h,progress,font,showValue=false){
+ const gap=h/4,flat=pitch>1.53;
+ const skew=flat?0:w*.24*clamp(yaw/.55,-1,1);
+ const depth=gap*(flat?.72:.46+.15*Math.sin(pitch));
+ const thick=flat?0:gap*.135,cols=8,rows=2;
+ const accent=trackedRow-1;
+ const step=clamp(progress*4,0,4);
+ const reach=w/2+Math.abs(skew)/2;
+ const corner=(j,i,k)=>{
+  const v=i/rows-.5;
+  return [x+w*(j/cols-.5)-skew*v,y+(k-1.5)*gap+depth*v-thick*.5]
+ };
+ ctx.save();
+ ctx.setLineDash([2,3]);
+ for(const j of [0,cols])for(const i of [0,rows]){
+  line(...corner(j,i,0),...corner(j,i,3),'#758989',1)
+ }
+ ctx.setLineDash([]);
+ for(let k=3;k>=0;k--){
+  const point=(j,i)=>corner(j,i,k),lower=p=>[p[0],p[1]+thick];
+  const A=point(0,0),B=point(cols,0),C=point(cols,rows),D=point(0,rows);
+  const sw=clamp(gap*.05,1,1.8);
+  if(!flat){
+   const [a,b]=skew>0?[B,C]:[A,D];
+   polygon([a,b,lower(b),lower(a)],'#469982',ink,sw);
+   polygon([D,C,lower(C),lower(D)],'#67bea4',ink,sw);
+  }
+  const strip=(r,end,c)=>polygon([point(0,r),point(cols,r),point(cols,end),point(0,end)],c,null);
+  strip(0,rows,step>=k+1?mint:'#cff2e6');
+  strip(accent,accent+1,gold);
+  if(step>k&&step<k+1){
+   const u=cols*(step-k);
+   polygon([A,point(u,0),point(u,rows),D],'#ffec9c88',null)
+  }
+  for(let j=1;j<cols;j++)line(...point(j,0),...point(j,rows),'#38585f',sw*.66);
+  for(let i=1;i<rows;i++)line(...point(0,i),...point(cols,i),'#38585f',sw*.53);
+  polygon([A,B,C,D],'transparent',ink,sw);
+  if(showValue)box(...point(.5,accent+.5),5,5,ink,2,null);
+  const cy=y+(k-1.5)*gap,xx=x+reach;
+  line(xx+2,cy,xx+font*1.2,cy,gray,1.1);
+  const label='流 '+(k+1)+(showValue?'   ● ≈ '+(trackedRow===1?'0.0071':'0.0038'):'');
+  txt(label,xx+font*(showValue?5.75:2.65),cy,font,ink,650,font*(showValue?8.4:2.65));
+ }
+ ctx.restore()
+}
+function describeStream(t){
+ const row=trackedRow,value=row===1?'0.0071':'0.0038';
+ report(['输入矩阵','复制整张 X','核对同一格'][t],[
+  '把 X 完整复制 4 份，每份对应一条残差流。金色标出第 '+row+' 行，此时还没有做归一化。',
+  '四条流都拿到相同的 X。每条流包含 2 个 token，每个 token 有 2,048 个数。',
+  '第 '+row+' 行的第 1 个数在四条流中都约为 '+value+'。此时四张矩阵逐格相同。'
+ ][t]);
+}
+// 推理部分用抽样格子表示真实张量，形状写在图下注释中。
+function describeFlow(id,t,f){
+ switch(id){
+ case 0:describeInput(t);break
+ case 1:describeStream(t);break
+ case 2:{
+  if(t>=1&&t<=gateSteps.length){
+   const [label,kind,,description]=gateSteps[t-1];
+   if(kind==='gateProduct'){
+    const i=Math.floor(f*4),v=mixValues[i];
+    report(label,'流 '+(i+1)+' · 第 2 行第 3 格，G × N = '+v.g+' × '+v.n+' = '+v.product.toFixed(1)+'。点选其他流可切换算式。')
+   }else report(label,description);
+   break
+  }
+  report('RMSNorm','归一化结果 N 用来计算门值 G，也会与 G 逐格相乘。原值留给残差写回。');break
+ }
+ case 3:{
+  if(t<gdnBeats){
+   const {step,progress}=gdnProgress(t+f);
+   const row=progress<.5?0:1;
+   const note=step.type==='conv'?(row?'窗口下移一格。第 2 行读入「我喜欢」和「人工智能」的同一列，仍用原来的四个系数。':'假设没有历史，开头补三个 0。窗口内四个数分别乘本列的卷积系数，再相加。'):step.note;
+   report(step.label,note);break
+  }
+  describeMemory(locate());break
+ }
+ default:{
+  const {item,part}=locate();
+  const msg=item.caption;
+  report(item.label,typeof msg==='function'?msg(Math.floor(part)):msg);
+ }
+ }
+}
+
+// 后半程的数值是可手算的局部示例。只有相连的示例传递数值，跨层的真实尺寸另标。
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const sigmoid=x=>1/(1+Math.exp(-x)),silu=x=>x*sigmoid(x);
+const fixed=x=>fmt(+x.toFixed(3));
+const softmax=xs=>{
+ const max=Math.max(...xs),ex=xs.map(x=>Math.exp(x-max)),total=sum(ex);
+ return ex.map(x=>x/total)
+};
+const dotRow=(a,b)=>sum(a.map((v,i)=>v*b[i]));
+const rowMat=(row,M)=>M[0].map((_,j)=>sum(row.map((x,i)=>x*M[i][j])));
+const demo={route:0,ple:0,att:1,key:0,accept:2,cache:0};
+const injectLogits=[-Math.log(7),-Math.log(3),0,Math.log(3)];
+const writeCoeffs=injectLogits.map(x=>2*sigmoid(x));
+const afterGdn=writeCoeffs.map(x=>2+4*x);
+const expertIDs=[7,42,91,12,63,105,18,230];
+const logits8=[25,20,15,12,10,8,6,4].map(Math.log);
+const routeWeights=softmax(logits8);
+const expertX=[1,2,1],upW=[[0,1],[1,1],[0,0]],gateW=[[1,0],[0,1],[0,-2]];
+const upY=rowMat(expertX,upW),gateY=rowMat(expertX,gateW);
+const feature=upY.map((x,i)=>x*silu(gateY[i]));
+const downW=[[1,-1,.5],[0,1,1]],downY=rowMat(feature,downW);
+const expertOut=[downY[0],-3,-2,-1,-2,1,-1,-4];
+const contributions=expertOut.map((x,i)=>x*routeWeights[i]);
+const sharedOut=-2.01,sharedGate=sigmoid(0);
+const deltaMoe=+(sum(contributions)+sharedOut*sharedGate).toFixed(2);
+const afterMoe=afterGdn.map((x,i)=>x+deltaMoe*writeCoeffs[3-i]);
+const pleLogit=[-Math.log(3),0,Math.log(3),Math.log(9)];
+const pleScore=pleLogit.map(x=>x*Math.abs(x)),pleGates=pleLogit.map(sigmoid);
+const pleValues=pleGates.map(x=>4*x);
+const pleNorm=[1,.5,1.5,2],pleKernels=[.5,-1,.25,.5];
+const pleConv=pleNorm.map(x=>silu(x*pleKernels[3]));
+const pleOut=afterMoe.map((x,i)=>x+pleValues[i]+pleConv[i]);
+function attentionDemo(){
+ const Q=[[4,0],[4,4]],K=[[8,4],[[4,4],[8,8]][demo.key]],V=[[3,2],[1,4]];
+ const raw=Q.map(q=>K.map(k=>dotRow(q,k)));
+ const scaled=raw.map(row=>row.map(x=>x/16));
+ const masked=scaled.map((row,i)=>row.map((x,j)=>j>i?-Infinity:x));
+ const prob=masked.map(softmax),out=prob.map(row=>rowMat(row,V));
+ return {Q,K,V,raw,scaled,masked,prob,out}
+}
+const vocabX=[2,1],vocabW=[[4,3,3],[.52,1.83,1.21]],scores=rowMat(vocabX,vocabW);
+// 固定主模型贪心结果，只换草稿。遇到第一处分歧就停止比较。
+const targetWords=['喜欢','人工智能','，','它'];
+function verification(){
+ const draftWords=[['爱','看','书'],['喜欢','这','里'],['喜欢','人工智能','吗'],['喜欢','人工智能','，']][demo.accept];
+ const mismatch=draftWords.findIndex((w,i)=>w!==targetWords[i]);
+ const n=mismatch<0?draftWords.length:mismatch;
+ const accepted=draftWords.slice(0,n),extra=targetWords[n];
+ return {draftWords,n,accepted,extra,text:['你',...accepted,extra].join('')}
+}
+// 每一小步的标题、拍数和说明共用一份定义。重复的层按组追踪。
+const remaining=[
+ [
+ ['inject','写入系数',2,'写入系数来自先前保存的归一化输入 N。每个位置算出四个数，每个数控制一条流的全部 2,048 个特征。'],
+ ['add','残差写回',4,i=>'流 '+(i+1)+' 的原值为 2，加上 4 × '+fixed(writeCoeffs[i])+'，得到 '+fixed(afterGdn[i])+'。这里只看第二个位置的同一格。']
+ ],[
+ ['merge','MoE 再次混合',2,'用更新后的四条流重新归一化。MoE 使用自己的读取门值与写入系数，和 GDN 分开计算。'],
+ ['router','逐行打分',2,'路由矩阵有 256 列，每列对应一位专家。每个 token 都有自己的一行分数。'],
+ ['eight','Top 8 与权重',2,'每行选出 8 个最高分，在这 8 个分数上做 Softmax。共享专家另算门值。'],
+ ['group','按专家分组',2,'2 个位置各选 8 位，共 16 次路由分配。按专家编号把需要同一组权重的输入行放在一起。'],
+ ['ssd','按需加载权重',3,'点选 42 号的缓存状态。命中时可复用内存中的权重，未命中时需调入。这里只展示依赖关系，未测量 SSD 或 GPU 耗时。']
+ ],[
+ ['expert','Up 和 Gate',2,'同一行分别乘两组权重。下方用 3 维输入、2 维中间特征演示，每个点积产生一个输出特征。'],
+ ['gated','逐元素门控',2,i=>'第 '+(i+1)+' 个特征为 '+upY[i]+' × SiLU('+gateY[i]+') ≈ '+fixed(feature[i])+'。Gate 的作用是逐个调节 Up 的结果。'],
+ ['downProj','Down 投影',3,i=>'用中间特征乘 Down 的第 '+(i+1)+' 列，得到 '+fixed(downY[i])+'。计算完按原位置归还给对应的 token。'],
+ ['gather','汇总 8 位专家',2,()=>expertIDs[demo.route]+' 号贡献 '+fixed(expertOut[demo.route])+' × '+fixed(routeWeights[demo.route])+' ≈ '+fixed(contributions[demo.route])+'。点击表中任一行查看。'],
+ ['shared','加入共享专家',2,'共享专家也处理这一行，用自己的门值缩放后加到路由结果上。示例先保留完整精度，写回前将这一格舍入到两位小数。'],
+ ['moeWrite','MoE 写回',4,i=>'流 '+(i+1)+' 从 GDN 写回后的 '+fixed(afterGdn[i])+' 开始，再加上这次 MoE 的更新，得到 '+fixed(afterMoe[i])+'。']
+ ],[
+ ['phrase','相邻 ID 查表',2,'每一阶 n-gram 都算出 8 个表内行号。开头缺少的 ID 用 EOS 补齐。表中向量由训练得到。'],
+ ['pleProj','PLE 两组投影',2,'一个位置只生成一份补充向量，但四条残差流各自得到一把键。键与对应的流分别归一化，再算点积。'],
+ ['pleGate','PLE 四个门值',4,i=>'流 '+(i+1)+' 的门值为 '+fixed(pleGates[i])+'，把补充向量中的 4 乘到 '+fixed(pleValues[i])+'。'],
+ ['pleWindow','间隔为 3 的短卷积',2,'这里是第 2 个位置。卷积向前跨 3、6、9 行，都超出了这段两行输入。当前行仍要乘卷积系数，再做 SiLU。'],
+ ['pleAdd','PLE 写回',4,i=>'流 '+(i+1)+' 的更新由门控后的补充值和短卷积两部分组成。原值加上这两项后约为 '+fixed(pleOut[i])+'。'],
+ ['repeat23','第 2、3 层',2,'第 2 层在 PLE 后继续执行 GDN 和 MoE。第 3 层使用自己的权重和状态，跳过 PLE。']
+ ],[
+ ['qkv','Attention 投影',2,'第 4 层重新计算 Q、K、V 和输出门控。16 个查询头分成两组，每 8 个查询头共用一组 K、V。'],
+ ['position','位置编码与缓存',2,'Q 和 K 按头归一化后做旋转位置编码。K、V 缓存在本层，Q 仅用于这次查询。'],
+ ['attScores','Q 乘 Kᵀ',2,'点选查询行或切换 K₂。示例只列一个头的两维，其他维对点积的贡献设为零，缩放仍使用真实头宽 256。'],
+ ['mask','缩放与因果掩码',2,'因果掩码把未来位置设为负无穷。第一行永远看不到第二行，无论第二行的分数有多大。'],
+ ['prob','逐行 Softmax',2,'每行的指数除以本行的指数和。负无穷对应 0，每行权重加起来是 1。'],
+ ['weighted','按权重汇总 V',2,'同一个头的 256 个特征共用该行权重。这里展开前两维，点选不同查询行对照。'],
+ ['attOut','输出门控与投影',2,'按特征乘 sigmoid 门值。拼好 16 个头后，每行从 4,096 维投影回 2,048 维。'],
+ ['attWrite','第 4 层写回',2,'先把 Attention 更新加回四条流，再次混合并计算这一层的 MoE。两次写回分别使用自己的系数。']
+ ],[
+ ['layers','逐组走完 40 层',10,i=>'第 '+(i*4+1)+' 至 '+(i*4+4)+' 层各有独立权重。到这一组为止，累计 '+(i+1)*3+' 层 GDN、'+(i+1)+' 层 Attention、'+(i+1)*4+' 层 MoE。'],
+ ['layerOutput','最后一层输出',1,'第 40 层完成两次写回，两个位置分别保留四条流。下面只需要预测一个新 token。']
+ ],[
+ ['last','最终混合',2,'最后一次按位置混合四条流。本例只剩两个正文位置，取第二行交给词表投影。'],
+ ['vocab','词表分数',3,i=>'最后一行与词表矩阵第 '+(i+1)+' 个示例列做点积，得到分数 '+fixed(scores[i])+'。每个词表 ID 都有自己的分数。'],
+ ['你','选择新 ID',1,'这里使用贪心选择，假设最高分 ID 解码为「你」。第 3 个位置已选出，主模型的缓存仍只覆盖前两行。']
+ ],[
+ ['vector','新行查表',1,'直接使用刚选出的 ID，只为第 3 个位置查表并复制四份。'],
+ ['cache','复用已有历史',1,'GDN 取上次的 S 和卷积历史。PLE 读取相邻 ID，Attention 追加一行 K、V。金色代表新行。'],
+ ['stack','重新计算当前行',1,'只计算新行的 Q、K、V 和路由。仍要读取前文的 K、V，专家权重可复用，专家输出要重算。'],
+ ['你喜欢','普通解码输出',1,'用第 3 行的词表分数选第 4 个 ID。历史覆盖到「你」，新选出的「喜欢」等待下一轮处理。']
+ ],[
+ ['draft','草稿模型提议',1,'从同一个「你」开始，草稿模型提出多个候选。这里仅画一条候选路径，数字不代表实测接受率。'],
+ ['verify','主模型验证',1,()=> '本例使用贪心验证。只接受连续匹配的前 '+verification().n+' 个候选，保留相应状态。主模型再给出「'+verification().extra+'」。'],
+ ['commit','保留有效前缀',1,()=> '仅提交已验证的路径，缓存覆盖到第 '+(3+verification().n)+' 个位置。新选出的「'+verification().extra+'」要在下一轮送入。'],
+ ['decoded','还原文字',1,'保留已接受路径的历史，丢弃未接受的候选状态。把已确定的 ID 交给分词器解码，遇到停止条件时结束。']
+ ]
+];
+remaining.forEach((steps,i)=>flow[i+4][3]=sum(steps.map(s=>s[2])));
+
+// 整次请求只有一个播放位置。每个节点占若干拍，高亮沿固定的纵轴运动。
+const road=[
+ // 名称、画面、形状、对应细节的拍数
+ [['用户输入','message','一条消息',1],['教学示例','template','省略聊天模板',1],
+  ['调用分词器','ids','2 个 token',1],['Embedding 查表','embed','每行 2048 维',2],['输入矩阵 X','matrix','2 × 2048',1]],
+ [['复制 4 份输入矩阵 X','split','2 × 4 × 2048',3]],
+ [['RMSNorm','norm','归一化结果 N · 示例',1],...gateSteps.map(([label,kind,shape])=>[label,kind,shape,1])],
+ [...gdnSteps.map(s=>[s.label,s.kind,s.shape,s.length]),...memoryRoad,['逐头归一化与门控','matrix','单头演示',2],['汇总与输出投影','gdnOutput','Δ₁  ·  2 × 2048',1]],
+ ...remaining.map(steps=>steps.map(([kind,label,length,caption])=>[label,kind,'',length,null,caption]))
+];
+const journey=[],starts=[];
+let beats=0,detail=false;
+road.forEach((rows,i)=>{
+ starts.push(beats);
+ const first=beats;
+ for(const [label,kind,shape,length,mem,caption] of rows){
+  journey.push({label,kind,shape,length,mem,caption,section:i,begin:beats});
+  beats+=length
+ }
+ if(beats-first!==flow[i][3])throw new Error('动画步数不一致 '+i)
+});
+const traceTime=()=>Math.min(time*beats,beats-1e-7);
+function locate(){
+ const at=traceTime(),n=journey.findLastIndex(o=>o.begin<=at);
+ const item=journey[n],part=at-item.begin;
+ return {at,n,item,part,local:at-starts[item.section]}
+}
+
+// 计算图按“运算、输出”排列。上一段的输出就是本段的输入，不再画第二张。
+// Q/K/V 是同一个 H 的三个分支；并列的轨道共用纵坐标和一份播放进度。
+const bodyTokens=[
+ ['我喜欢','111721','[0.007089, …, 0.002658]'],
+ ['人工智能','109015','[0.003841, …, −0.000209]']
+];
+const lanes=[-164,0,164],streams=[-180,-60,60,180];
+
+let rows=[],bands=[],fit=false;
+const rowLabels=['输入到向量','复制 4 份输入矩阵 X','第一次混合','GDN','残差写回','专家路由','专家计算','第 2 层 · PLE','第 4 层 · Attention','走完 40 层','第一个新 token','A · 普通解码','B · DFlash2'];
+const outcomes=['2 × 2048','2 × 4 × 2048','2 × 2048','Δ₁  ·  2 × 2048','2 × 4 × 2048','8 位 + 共享专家','写回四条流','再过第 3 层','写回后进入 MoE','30 GDN + 10 Attn','「你」','「你喜欢」','「你喜欢人工智能，…」'];
+const titles=['正文分词与词嵌入','初始化残差流','读取门值与混合','投影、短卷积与记忆','把更新量加回原值','选择专家与加载权重','专家投影与加权汇总','相邻 token 组合查表','查询与历史 KV','每组 3 层 GDN、1 层 Attention','最后一行的词表分数','每次预测一个 token','提议与验证'];
+const teal='#236757',ochre='#995500',sand='#ffe6a5';
+const textAt=(s,x,y,max=470,c=ink,size=19,bold=620)=>txt(s,x,y,size,c,bold,max);
+function plate(x,y,width,h,m,n,color,value=()=>'',lit=()=>false){
+ const cw=width/n,ch=h/m,depth=pitch>1.53?0:5*Math.cos(pitch);
+ const shear=depth?clamp(16*yaw,-12,12):0;
+ const point=(i,j)=>[x+(j-n/2)*cw+(.5-i/m)*shear,y+(i-m/2)*ch];
+ const dark=color===violet?purple:ink;
+ const A=point(0,0),B=point(0,n),C=point(m,n),D=point(m,0);
+ const low=([u,v])=>[u,v+depth];
+ if(depth){
+  const [l,r]=shear>=0?[B,C]:[A,D];
+  polygon([l,r,low(r),low(l)],tint(color,-.38),dark,1);
+  polygon([D,C,low(C),low(D)],tint(color,-.27),dark,1.2)
+ }
+ polygon([A,B,C,D],color,dark,1.25);
+ for(let i=0;i<m;i++)for(let j=0;j<n;j++){
+  const highlight=lit(i,j);
+  if(highlight)polygon([point(i,j),point(i,j+1),point(i+1,j+1),point(i+1,j)],highlight===true?gold:highlight,null);
+  const v=value(i,j);
+  if(v!=null&&v!=='')txt(String(v),...point(i+.5,j+.5),Math.min(18,ch*.72),ink,highlight?740:550,cw-3)
+ }
+ for(let i=1;i<m;i++)line(...point(i,0),...point(i,n),dark,.85);
+ for(let j=1;j<n;j++)line(...point(0,j),...point(m,j),dark,.85);
+ polygon([A,B,C,D],'transparent',dark,1.25)
+}
+function numberMatrix(x,y,width,data,color,lit,cellH=28){
+ plate(x,y,width,data.length*cellH,data.length,data[0].length,color,(i,j)=>data[i][j],lit)
+}
+function fork(xs,y,join=false){
+ const top=y-17,bottom=y+17;
+ line(xs[0],y,xs.at(-1),y,ink,1.6);
+ if(join){
+  xs.forEach(x=>line(x,top,x,y,ink,1.6));
+  arrow([0,y],[0,bottom])
+ }else{
+  line(0,top,0,y,ink,1.6);
+  xs.forEach(x=>arrow([x,y],[x,bottom]))
+ }
+}
+// 每步只画新生成的结果。P、K、S 和 y 的旁路线跨过暂时不用它们的步骤。
+function drawMemoryOp(band,view,slot,down,active,beat){
+ const node=band.nodes[0],{t,key}=node.mem,a=memoryRows[t],sub=subscript[t];
+ const {P,k,m,v,diff,delta,beta,U,next,q}=a;
+ const nextOp=view?.item.mem,follow=nextOp?.t===t?nextOp.key:null;
+ const row=active?beat:Math.floor(view?.part||0);
+ const lineText=(s,c=ink,size=19,h=31)=>slot(h,cy=>textAt(s,0,cy,366,c,size,660));
+ const note=s=>lineText(s,gray,17,28);
+ const title=s=>lineText(s,ink,21,36);
+ const result=s=>lineText(s,teal,18,31);
+ const op=s=>lineText(s,ink,19,33);
+ const marker=(i=0)=>active&&i===beat;
+ const badge=(s,x,cy)=>{box(x,cy,34,26,sky,6,'#3573a3',1.2);textAt(s,x,cy,30,'#225480',16)};
+ function mat(data,w,color,lit=()=>false,port='',axis=''){
+  const h=32*data.length;
+  slot(h+14,cy=>{
+   if(port)band[port]=cy;
+   numberMatrix(0,cy,w,data.map(r=>r.map(x=>typeof x==='number'?fmt(x):x)),color,lit,32);
+   if(axis)for(let j=0;j<2;j++){
+    const byRow=axis==='row';
+    band.picks.push({x:byRow?0:(j-.5)*w/2,cy:byRow?cy+(j-.5)*32:cy,
+     w:byRow?w:w/2,h:byRow?32:h,target:node,offset:j+.39})
+   }
+  })
+ }
+ function options(name,label){
+  if(t===1)return;
+  const values=memoryOptions[name],gap=360/values.length;
+  if(label)note('点选'+label);
+  slot(48,cy=>values.forEach((v,j)=>{
+   const x=(j-(values.length-1)/2)*gap,on=choice[name]===j;
+   box(x,cy,gap-10,36,on?gold:white,9,ink,on?1.9:1.1);
+   textAt(Array.isArray(v)?pair(v):v*100+'%',x,cy,gap-19,ink,17,on?730:550);
+   band.picks.push({x,cy,w:gap-5,h:44,target:node,offset:.39,option:name,value:j})
+  }))
+ }
+ // 矩阵乘列向量时，每行产生一个数。与外积的逐列动画区分开。
+ function dotRows(A,x,y,name){
+  mat(col(x),96,blue,(i)=>active&&(i===Math.floor(view.part%1*2)?gold:sand),'operand');
+  down([0],26);
+  mat(A.map(r=>[r.map((z,j)=>fmt(z)+' × '+fmt(x[j])).join(' + ')]),314,sky,i=>marker(i),'','row');
+  lineText('↓   每行各自相加',gray,16,23);
+  mat(col(y),114,mint,i=>marker(i),'output','row');
+  result(name+'   ·   2 × 1')
+ }
+ switch(key){
+ case 'keep':
+  title('第 '+t+' 个位置 ·「'+bodyTokens[t-1][0]+'」');
+  if(t===2){
+   note('沿蓝线接收 S₁，与上方读出的 y₁ 分开');
+   options('d','旧状态保留比例 d')
+  }
+  slot(38,cy=>{band.operand=cy;textAt('S'+subscript[t-1]+' 的每格 × '+fmt(a.d)+'   ·   保留 '+a.d*100+'%',0,cy,345,ink,19)});
+  mat(a.S.map(r=>r.map(x=>fmt(x)+' × '+fmt(a.d))),270,sky);
+  down([0],26);
+  mat(P,194,mint,(i,j)=>follow==='lookup'?i===row&&(j===Math.floor(view.part%1*2)?gold:sand):active,'output');
+  result('保留后的状态 P   ·   2 × 2');break
+ case 'lookup':
+  title(t===2?'点选 K₂，查写入前的值':'拿 K₁ 查写入前的值');
+  options('k');
+  op('上方的 P   ×   K'+sub);
+  dotRows(P,k,m,'已存的值 m');break
+ case 'err':
+  title('算出还差多少');
+  op('V'+sub+'   −   上方查到的 m');
+  mat(col(v),96,blue);
+  down([0],26);
+  mat(v.map((x,i)=>[fmt(x)+' − '+numArg(m[i])]),200,sky);
+  down([0],26);
+  mat(col(diff),114,mint,i=>active&&i===Math.floor(view.part*2));
+  result('还差多少   ·   V − m');break
+ case 'scale':
+  options('beta','差值写入比例 β');
+  op('每格 × '+fmt(beta)+'   ·   写入差值的 '+beta*100+'%');
+  mat(diff.map(x=>[fmt(x)+' × '+fmt(beta)]),200,sky);
+  down([0],26);
+  mat(col(delta),114,mint,()=>active||follow==='outer','output');
+  result('修正向量 δ   ·   2 × 1');break
+ case 'outer':
+  title('外积 · 把 δ 分到两列');
+  op('×   K'+sub+'ᵀ   （把上面的 K'+sub+' 转成一行）');
+  mat([k],230,blue,(_,j)=>marker(j),'operand','col');
+  note('2 × 1 乘 1 × 2，得到 2 × 2');
+  down([0],26);
+  mat(delta.map(x=>k.map(z=>fmt(x)+' × '+fmt(z))),316,sky,(_,j)=>marker(j),'','col');
+  down([0],26);
+  mat(U,194,mint,(_,j)=>active?marker(j):follow==='write'?row===j:k[j]!==0?sand:false,'output','col');
+  result('每格的增量 U   ·   δ × Kᵀ');break
+ case 'write':
+  title('把增量加回 P');
+  slot(36,cy=>{band.operand=cy;textAt('上方的 U   +   保留的 P',0,cy,350)});
+  mat(U.map((r,i)=>r.map((x,j)=>fmt(x)+' + '+numArg(P[i][j]))),320,sky,(_,j)=>marker(j),'','col');
+  down([0],28);
+  mat(next,194,mint,(i,j)=>follow==='read'?i===row&&(j===Math.floor(view.part%1*2)?gold:sand):active?marker(j):k[j]!==0?sand:false,'output','col');
+  result('写完后的记忆 S'+sub+'   ·   2 × 2');
+  if(t===1)note('S₁ 同时用于本次读取和下一次更新');break
+ case 'read':
+  title(t===2?'点选 Q₂，读取 S₂  ·  S₂ × Q₂':'用 Q₁ 读取新状态  ·  S₁ × Q₁');
+  options('q');
+  dotRows(next,q,a.y,'读出向量 y'+sub);
+  note(q[1]===0?'Q 取第一列，第二列乘 0':q[0]===0?'Q 取第二列，第一列乘 0':'两列各取一半，再逐行相加');
+  break
+ }
+ // 各段画布独立，端点取实际矩阵中心，缩放后仍能对齐。
+ if(!view)return;
+ const index=memorySteps.findIndex(s=>s[0]===key);
+ function rail(x,from,to,name='',source=0,target=0){
+  const c='#3573a3',sign=Math.sign(x);
+  if(source)line(sign*source,from,x,from,c,1.8);
+  line(x,from,x,to,c,1.8);
+  if(name)badge(name,x,(from+to)/2);
+  if(target){
+   const end=sign*target;
+   line(x,to,end,to,c,1.8);
+   for(const j of [-5,5])line(end+sign*8,to+j,end,to,c,1.8)
+  }
+ }
+ const end=band.height;
+ if(index<=5)rail(-197,key==='keep'?band.output:0,key==='write'?band.operand:end,
+  ['lookup','outer'].includes(key)?'P':'',key==='keep'?104:0,key==='write'?122:0);
+ if(index>=1&&index<=4)rail(198,key==='lookup'?band.operand:0,key==='outer'?band.operand:end,
+  key==='err'?'K'+sub:'',key==='lookup'?56:0,key==='outer'?123:0);
+ if(t===1&&key==='write')rail(199,band.output,end,'',104);
+ if(t===1&&key==='read')rail(199,0,end,'S₁');
+ if(t===2&&key==='keep')rail(199,0,band.operand,'',0,146);
+ if(t===1&&key==='read')rail(-239,band.output,end,'',66);
+ if(t===2)rail(-239,0,end,['keep','scale','write'].includes(key)?'y₁':'');
+ if(t===1&&key==='read')rail(-239,0,band.operand,'Q₁',0,56);
+ if(t===1&&key!=='read')rail(-239,0,end,key==='scale'?'Q₁':'');
+ if(t===1)rail(232,0,end,key==='scale'?'Q₂':'');
+ if(t===2)rail(232,0,key==='read'?band.operand:end,key==='outer'?'Q₂':'',0,key==='read'?56:0);
+}
+
+function composeBand(band,view){
+ const {nodes}=band,node=nodes[0],kind=band.kind,section=node.section;
+ const active=!!view&&nodes.includes(view.item);
+ const selected=active?nodes.indexOf(view.item):-1;
+ const part=active?view.part:0,p=active?part/view.item.length:0,beat=Math.floor(part);
+ const stage=gdnStep(kind)?.type;
+ // 下游读取这一段的结果时，沿用同一块矩阵来高亮来源。
+ const reader=view?.item.kind;
+ const projecting=gdnStep(reader)?.type==='project';
+ const convolving=stage==='project'&&gdnStep(reader)?.type==='conv';
+ const lane=convolving?gdnBranches.indexOf(gdnStep(reader).b):selected;
+ const onRow=active?Math.min(1,beat):convolving?Math.floor(view.part):1;
+ let y=0;
+ // 同一排版函数负责测量和绘制，点击区域使用实际方块的位置。
+ function slot(h,paint){
+  const center=y+h/2;
+  if(view&&paint)paint(center);
+  y+=h
+ }
+ function pick(x,cy,w,h,target,offset=0){
+  band.picks.push({x,cy,w,h,target,offset})
+ }
+ const down=(xs=[0],h=34)=>slot(h,cy=>xs.forEach((x,i)=>{
+  const column=kind==='decodePair'?Number(view?.item.section===12):nodes.length>1?selected:-1;
+  arrow([x,cy-h/2+4],[x,cy+h/2-4],active&&(xs.length===1||column<0||column===i)?p:0)
+ }));
+ const title=(s,c=ink)=>slot(35,cy=>textAt(s,0,cy,478,c,21,710));
+ const note=(s,c=gray)=>slot(28,cy=>textAt(s,0,cy,482,c,17,560));
+ const param=(s,w=276)=>slot(43,cy=>weightTag(0,cy,s,w,32,18));
+ const array=(w,m=2,n=12,c=mint,h=23,mark=()=>false)=>slot(m*h+14,cy=>plate(0,cy,w,m*h,m,n,c,undefined,mark));
+ const result=(name,shape)=>slot(34,cy=>textAt(name+'    '+shape,0,cy,480,teal,19,700));
+ const op=(s)=>slot(32,cy=>textAt(s,0,cy,475,ink,20,700));
+ const join=xs=>slot(42,cy=>fork(xs,cy,true));
+ const branch=xs=>slot(42,cy=>fork(xs,cy));
+ const axis=(xs,fn)=>xs.forEach((x,i)=>fn(x,i));
+ const twin=[-125,125];
+ const eachBranch=fn=>axis(lanes,(x,i)=>fn(x,gdnBranches[i],i));
+ const sample=(x,cy,c,v,lit)=>plate(x,cy,100,46,2,3,c,(r,j)=>r===1&&j===2?v:'',(r,j)=>r===1&&j===2&&(lit?gold:sand));
+ function streamSamples(c,val,mark){
+  slot(27,cy=>axis(streams,(x,i)=>textAt('流 '+(i+1),x,cy,106,gray,16)));
+  slot(58,cy=>axis(streams,(x,i)=>{
+   sample(x,cy,c,val(i),active&&i===mark||kind==='gateOut'&&reader==='gateProduct'&&i===Math.floor(view.part*4)||kind==='gateProduct'&&reader==='gateMean');
+   pick(x,cy,117,58,node,kind==='gateProduct'?i/4+.125:kind==='add'||kind==='moeWrite'?i:0)
+  }))
+ }
+ // 共用方块和选项。选项改变示例数据，整体排版与滚动位置保持不变。
+ const att=section===8?attentionDemo():null;
+ function table(data,w=355,c=mint,lit=()=>false){
+  slot(data.length*32+16,cy=>numberMatrix(0,cy,w,data,c,lit,32))
+ }
+ function choose(setting,labels){
+  const gap=430/labels.length;
+  slot(51,cy=>labels.forEach((label,i)=>{
+   const x=(i-(labels.length-1)/2)*gap;
+   box(x,cy,gap-11,36,demo[setting]===i?gold:white,8,ink,1.3);
+   textAt(label,x,cy,gap-20,ink,17);
+   band.picks.push({x,cy,w:gap-4,h:46,target:node,offset:.39,setting,value:i})
+  }))
+ }
+ const selectQuery=()=>choose('att',['第 1 行 · 我喜欢','第 2 行 · 人工智能']);
+ const four=fn=>slot(31,cy=>axis(streams,(x,i)=>textAt(fn(i),x,cy,109,ink,16)));
+ const pairText=(l,r)=>slot(33,cy=>axis(twin,(x,i)=>textAt(i?r:l,x,cy,226,ink,17)));
+ const pairWeights=(l,r)=>slot(43,cy=>axis(twin,(x,i)=>{
+  if(i&&!r)line(x,cy-21,x,cy+21,ink,2);
+  else weightTag(x,cy,i?r:l,218,32,16)
+ }));
+ const pairPlates=(m,k,n,l,c)=>slot(Math.max(m,k)*18+20,cy=>axis(twin,(x,i)=>plate(x,cy,189,(i?k:m)*18,i?k:m,i?l:n,c)));
+ const sectionStart=node.begin===starts[section];
+ if(sectionStart&&section<11){
+  slot(40,cy=>{
+   const x=kind==='inject'?-205:-W/2+30;
+   box(x,cy,34,26,active?gold:white,7,ink,1);
+   textAt(pad(section+1),x,cy,28,ink,15,720);
+   ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='650 16px system-ui';ctx.fillStyle=gray;
+   ctx.fillText(rowLabels[section],x+26,cy,W/2-79);ctx.restore();
+   if(section&&kind!=='inject')arrow([0,cy-16],[0,cy+16],active?p:0)
+  })
+ }else if(stage==='conv'||stage==='silu'||stage==='heads')down(lanes);
+ else if(kind==='memory')slot(88,cy=>{
+  // Q 的两行分别接入下面的两个读出步骤。K、V 保留各自的输入标签。
+  for(const [i,x] of lanes.entries()){
+   arrow([x,0],[x,22]);
+   chip(x,40,['Q₁、Q₂','K₁、K₂','V₁、V₂'][i],120,blue,17,29)
+  }
+  const split=cy+28;
+  line(-164,57,-164,split,'#3573a3',1.8);line(-239,split,232,split,'#3573a3',1.8);
+  for(const x of [-239,232])line(x,split,x,band.height,'#3573a3',1.8);
+  for(const [x,name] of [[-196,'Q₁'],[205,'Q₂']]){
+   box(x,split,40,26,sky,6,ink,1);textAt(name,x,split,36)
+  }
+ });
+ else if(kind==='keep2')slot(14);
+ else if(kind==='matrix'&&section===3){
+  slot(44,cy=>{
+   line(-239,0,-239,cy,'#3573a3',1.8);line(-239,cy,0,cy,'#3573a3',1.8);
+   box(-158,cy,38,26,sky,6,ink,1);textAt('y₁',-158,cy,35);
+   line(0,0,0,cy,ink,1.8);arrow([0,cy],[0,cy+20])
+  })
+ }
+ else if(kind==='attScores')join(lanes.slice(0,2));
+ else if(kind==='position')down(streams);
+ else if(kind==='ssd')down(twin);
+ else if(kind==='gateProduct')down(streams);
+ else if(kind==='gated')join(twin);
+ else if(kind==='gateMean')join(streams);
+ else if(kind==='embed')down(twin);
+ else if(kind==='matrix'&&section===0)join(twin);
+ else if(section<11)down();
+ if(node.mem)drawMemoryOp(band,view,slot,down,active,beat);
+ else if(stage){
+  if(stage==='project'){
+   title('用上方的 H 分别乘三组权重');
+   branch(lanes);
+   slot(37,cy=>eachBranch((x,b)=>weightTag(x,cy,'×  W_'+b.name,122,31,18)));
+   slot(33,cy=>eachBranch((x,b)=>textAt('2048 × '+b.width,x,cy,150,purple,17)));
+   slot(121,cy=>eachBranch((x,b,i)=>{
+    const n=i===2?5:3;
+    numberMatrix(x,cy,i===2?143:105,[...b.w,'…'].map(v=>[v,...Array(n-1).fill('')]),violet,(r,j)=>j===0&&(i===selected&&r===Math.floor((part%1)*3)?gold:sand),26);
+   }));
+   slot(34,cy=>eachBranch((x,b)=>textAt('矩阵乘法',x,cy,148,gray,16)));
+   down(lanes);
+   slot(31,cy=>eachBranch((x,b)=>textAt(b.name+' · '+b.role,x,cy,149,ink,20,720)));
+   slot(72,cy=>eachBranch((x,b,i)=>{
+    const cols=i===2?5:3;
+    numberMatrix(x,cy,i===2?143:105,b.projected.map(v=>[v,...Array(cols-1).fill('')]),mint,(r,j)=>j===0&&(convolving?(i===lane&&r<=onRow?gold:false):(r===onRow&&i===selected?gold:sand)),29);
+    for(let r=0;r<2;r++)pick(x,cy+(r-.5)*30,160,30,nodes[i],r)
+   }));
+   slot(28,cy=>eachBranch((x,b)=>textAt('2 × '+b.width,x,cy,149,teal,17)));
+   const b=gdnBranches[Math.max(0,lane)];
+   note('第 '+(onRow+1)+' 行 · '+b.name+' 首列    '+exampleH[onRow].map((v,i)=>v+'×'+b.w[i]).join(' + ')+' = '+b.projected[onRow],ochre);
+   note(convolving?'金色格子进入下方的 '+b.name+' 卷积窗口':'点选任意分支的行查看算式 · 省略项按 0 处理');
+  }else if(stage==='conv'){
+   title('短卷积 · 沿各自的同一列取值');
+   slot(44,cy=>bodyTokens.forEach(([word],r)=>{
+    const x=twin[r];
+    box(x,cy,214,34,onRow===r?gold:white,8,ink,1.25);
+    textAt('第 '+(r+1)+' 行  '+word,x,cy,200,ink,17);
+    pick(x,cy,230,42,nodes[Math.max(0,selected)],r)
+   }));
+   slot(32,cy=>eachBranch((x,b)=>textAt(b.name+' · 4 个位置',x,cy,152)));
+   slot(46,cy=>eachBranch((x,b,i)=>{
+    numberMatrix(x,cy,146,[b.history.slice(onRow,onRow+4)],blue,(_,j)=>j+onRow<3?pale:i===selected?gold:false,31)
+   }));
+   note('从旧到新 · 没有历史的位置补 0');
+   slot(38,cy=>eachBranch((x,b)=>weightTag(x,cy,'卷积核 '+b.name,146,30,17)));
+   slot(42,cy=>eachBranch((x,b,i)=>numberMatrix(x,cy,146,[b.kernel],violet,(_,j)=>selected===i&&j===Math.floor((part%1)*4),30)));
+   slot(36,cy=>eachBranch((x)=>textAt('⊙  逐格乘',x,cy,150,ink,18)));
+   slot(44,cy=>eachBranch((x,b,i)=>{
+    const v=b.kernel.map((a,j)=>b.history[onRow+j]*a);
+    numberMatrix(x,cy,146,[v],mint,(_,j)=>selected===i&&j===Math.floor((part%1)*4),30)
+   }));
+   slot(29,cy=>eachBranch(x=>textAt('Σ  相加',x,cy,138,ink,17)));
+   down(lanes,30);
+   slot(73,cy=>eachBranch((x,b,i)=>{
+    numberMatrix(x,cy,105,b.conv.map(v=>[v]),mint,r=>r===onRow&&(i===selected?gold:sand),30);
+    for(let r=0;r<2;r++)pick(x,cy+(r-.5)*30,158,30,nodes[i],r)
+   }));
+   const b=gdnBranches[Math.max(selected,0)];
+   note(b.name+' · '+bodyTokens[onRow][0]+'    '+b.kernel.map((a,j)=>b.history[onRow+j]*a).map(v=>v<0?'('+v+')':v).join(' + ')+' = '+b.conv[onRow],ochre)
+  }else if(stage==='silu'){
+   slot(35,cy=>eachBranch((x,b)=>textAt(b.name+' · SiLU',x,cy,148)));
+   down(lanes,30);
+   slot(76,cy=>eachBranch((x,b,i)=>numberMatrix(x,cy,108,b.activated.map(v=>[v.toFixed(3)]),mint,r=>active&&i*2+r===Math.floor(p*6),30)));
+   note('逐个数做激活 · 保留三位小数')
+  }else{
+   slot(36,cy=>eachBranch((x,b)=>textAt(b.name+' · '+b.width/128+' 头',x,cy,151)));
+   slot(46,cy=>eachBranch((x,b)=>plate(x,cy,140,31,2,b.width/128,blue)));
+   slot(32,cy=>eachBranch((x,b,i)=>textAt(i===2?'保留激活值':'按头 RMS 归一化',x,cy,154,ink,16)));
+   slot(26,cy=>eachBranch((x,b,i)=>textAt(['再除以 128','再除以 √128','不做缩放'][i],x,cy,150,gray,16)));
+   down(lanes,30);
+   slot(46,cy=>eachBranch((x,b)=>plate(x,cy,140,31,2,b.width/128,mint)));
+   slot(30,cy=>eachBranch((x,b)=>textAt('2 × '+b.width/128+' × 128',x,cy,155,teal,17)));
+  }
+ }else switch(kind){
+ case 'message':title('用户输入');slot(64,cy=>chip(0,cy,'我喜欢人工智能',320,blue,24,49));break
+ case 'template':note('教学示例 · 仅取正文，省略聊天模板');break
+ case 'ids':
+  title('调用分词器  tokenizer.encode()');branch(twin);
+  slot(43,cy=>axis(twin,(x,i)=>textAt('「'+bodyTokens[i][0]+'」',x,cy,224,ink,21)));
+  slot(47,cy=>axis(twin,(x,i)=>chip(x,cy,'ID '+bodyTokens[i][1],191,active?gold:blue,19,38)));break
+ case 'embed':
+  note('Embedding · 按 ID 查词嵌入表 E');
+  slot(43,cy=>axis(twin,(x,i)=>{weightTag(x,cy,'E['+bodyTokens[i][1]+']',182,34,19);pick(x,cy,240,42,node,i)}));
+  down(twin);
+  slot(43,cy=>axis(twin,(x,i)=>{plate(x,cy,193,27,1,7,mint,(_,j)=>j===3?'…':'',()=>active&&beat===i);pick(x,cy,240,43,node,i)}));
+  slot(31,cy=>axis(twin,(x,i)=>textAt(bodyTokens[i][2],x,cy,237,ink,17)));
+  slot(28,cy=>axis(twin,(x,i)=>textAt('第 '+(i+1)+' 行 · 2048 维',x,cy,219,gray,17)));break
+ case 'matrix':
+  if(section===0){
+   title('按位置堆叠');array(323,2,14,mint,26,i=>active&&i===Math.floor(p*2));result('输入矩阵 X','2 × 2048')
+  }else{
+   title('把两个读出向量各排成一行');
+   slot(84,cy=>{
+    numberMatrix(0,cy,200,memoryRows.slice(1).map(r=>r.y.map(fmt)),mint,i=>active&&i===Math.floor(p*2),34);
+    textAt('y₁ᵀ',-144,cy-17,68);textAt('y₂ᵀ',-144,cy+17,68)
+   });
+   result('单头读出结果 · 二维示例','2 × 2');
+   const yRows=memoryRows.slice(1).map(r=>r.y);
+   const rms=yRows.map(v=>Math.sqrt(dotRow(v,v)/v.length+1e-6));
+   param('逐头 RMSNorm 权重 · 设为 1',318);
+   op('各行除以本行的均方根');
+   table(yRows.map((v,i)=>v.map(x=>fixed(x)+' ÷ '+fixed(rms[i]))),372,sky,i=>active&&i===beat);
+   const normalized=yRows.map((v,i)=>v.map(x=>x/rms[i]));
+   table(normalized.map(v=>v.map(fixed)),240,mint);
+   op('乘输出门值 · 假设 sigmoid(z) = 0.5');
+   table(normalized.map(v=>v.map(x=>fixed(x*.5))),240,mint,i=>active&&i===beat);
+   note('只展开一个二维头 · 分母含防止除零的小量')
+  }break
+ case 'gdnOutput':
+  title('回到模型的实际形状');
+  note('2 个位置，每个位置有 32 个头，每头 128 维');
+  array(384,2,32);result('所有头门控后的结果','2 × 32 × 128');
+  down();array(380,2,16);result('拼接 32 个头','2 × 4096');
+  param('× 输出投影矩阵 · 4096 × 2048',326);array(142,7,5,violet,14);
+  down();array(260);result('更新量 Δ₁','2 × 2048');break
+ case 'split':
+  title('复制 4 份输入矩阵 X');
+  slot(231,cy=>streamStack(beat===2&&active?-87:-38,cy,244,225,active?clamp(part-1):1,18,beat===2&&active));
+  result('残差流','2 × 4 × 2048');break
+ case 'norm':
+  title('RMSNorm · 各流逐行归一化');note('保留四条流的原值，供 GDN 计算完毕后写回');param('归一化权重');streamSamples(blue,i=>mixValues[i].n,Math.floor(p*4));
+  result('归一化结果 N','2 × 4 × 2048');note('保留 N，稍后与门值逐格相乘');break
+ case 'gateFlat':
+  title('按 token 展平');
+  slot(92,cy=>bodyTokens.forEach(([word],i)=>{
+   const lineY=cy+(i-.5)*43;textAt(word,-195,lineY,85,ink,17);
+   plate(39,lineY,360,27,1,20,blue,undefined,()=>active&&i===Math.floor(p*2)||reader==='gateDown'&&i===1)
+  }));
+  result('每个 token 一行','2 × 8192');break
+ case 'gateDown':case 'gateUp':{
+  const narrow=kind==='gateDown',cols=narrow?5:16,j=Math.min(cols-1,Math.floor(p*cols));
+  param('×  '+(narrow?'降维矩阵 · 8192 × 256':'升维矩阵 · 256 × 8192'),318);
+  array(narrow?106:346,narrow?12:5,cols,violet,narrow?12:17,(_,c)=>active&&j===c);
+  down();array(narrow?106:346,2,cols,mint,23,(r,c)=>active&&r===1&&c===j||narrow&&reader==='gateAct'||!narrow&&reader==='gateOut'&&Math.floor(c/4)===Math.floor(4*view.part));
+  result(narrow?'降维结果':'升维结果',node.shape);break
+ }
+ case 'gateAct':
+  op('÷ 4');array(106,2,5,mint,23,()=>active&&p<.5);down();op('SiLU');array(106,2,5,mint,23,i=>active&&p>=.5||reader==='gateUp'&&i===1);
+  result('激活结果','2 × 256');break
+ case 'gateOut':
+  op('sigmoid');array(346,2,16,mint,23,(_,j)=>active&&Math.floor(j/4)===Math.floor(4*p));
+  note('每行拆成 4 条流');branch(streams);
+  streamSamples(mint,i=>mixValues[i].g,Math.floor(p*4));result('读取门值 G','2 × 4 × 2048');break
+ case 'gateProduct':
+  op('⊙  乘前面保留的 N');note('同一条流、同一位置、同一特征');
+  slot(44,cy=>axis(streams,(x,i)=>textAt(mixValues[i].g+' × '+mixValues[i].n,x,cy,110,ink,19)));
+  down(streams,31);streamSamples('#83d8ce',i=>mixValues[i].product.toFixed(1),Math.floor(p*4));
+  result('逐元素乘积 P','2 × 4 × 2048');break
+ case 'gateMean':
+  title('沿四条流取平均');
+  op('('+mixValues.map(v=>v.product.toFixed(1)).join(' + ')+') ÷ 4 = '+mixSum/4);
+  down();slot(76,cy=>numberMatrix(0,cy,280,exampleH.map(v=>[...v,'…']),mint,(i,j)=>{
+   if(projecting)return i===Math.floor(view.part)&&j<3&&(j===Math.floor(view.part%1*3)?gold:sand);
+   return i===1&&j===2
+  },30));
+  result('混合输入 H','2 × 2048');
+  note(projecting?'高亮行乘下方的 W_'+reader.at(-1)+' 首列':'第 2 行第 3 格来自上方的平均值 · 数值为示例');break
+ case 'memory':
+  title('一个值头的记忆 · 处理两个位置');
+  note('以下另取二维示例，省略前面的归一化与缩放');
+  note('实际 S 是 128 × 128，这里用 2 × 2 看清每一格');
+  slot(44,cy=>['第 1 次写入','第 2 次写入','用 Q₂ 读出'].forEach((text,i)=>{
+   const x=(i-1)*146;
+   box(x,cy,138,34,sky,8,ink,1.2);textAt(text,x,cy,126,ink,17);
+   band.picks.push({x,cy,w:146,h:42,jump:['keep1','keep2','read2'][i]})
+  }));
+  note('无前缀缓存，从零开始');
+  slot(82,cy=>numberMatrix(0,cy,194,firstMemory.S,mint,()=>false,32));
+  result('初始记忆 S₀','2 × 2');break
+ case 'inject':{
+  title('先保留 Δ₁，取出四个写入系数');
+  note('回看写入系数的来源 · 把归一化结果 N 按位置展平');
+  array(350,2,16,blue);param('×  写入矩阵 · 8192 × 4');array(130,8,4,violet,13);
+  down();table([injectLogits.map(x=>fixed(4*x))]);note('投影结果 · 只展开第 2 行，以下均为示例');
+  op('每格 ÷ 4');table([injectLogits.map(fixed)],355,sky,()=>active&&beat===0);
+  op('逐格 sigmoid，再乘 2');table([writeCoeffs.map(fixed)],340,mint,(_,j)=>active&&beat===1&&j===Math.floor(4*(part%1)));
+  result('写入系数','2 × 4');break
+ }
+ case 'add':case 'moeWrite':{
+  const moe=kind==='moeWrite',x=moe?afterGdn:[2,2,2,2],d=moe?deltaMoe:4;
+  title(moe?'Δ₂ 写回第 1 层四条流':'把 Δ₁ 分别加回四条流');
+  note(moe?'取第二次混合时算好的系数，沿用刚才的四个原值':'取 Δ₁ 的第 2 行同一格，假设为 4');
+  branch(streams);
+  four(i=>'流 '+(i+1));
+  four(i=>fixed(d)+' × '+fixed(writeCoeffs[moe?3-i:i]));
+  slot(49,cy=>axis(streams,(x,i)=>numberMatrix(x,cy,94,[[fixed(d*writeCoeffs[moe?3-i:i])]],mint,()=>active&&beat===i,31)));
+  slot(32,cy=>{band.inlet=cy;axis(streams,(xx,i)=>textAt('+ 原值 '+fixed(x[i]),xx,cy,102,gray,17))});
+  down(streams);streamSamples(mint,i=>fixed((moe?afterMoe:afterGdn)[i]),beat);
+  result(moe?'第 1 层输出':'GDN 写回结果','2 × 4 × 2048');break
+ }
+ case 'merge':
+  title('四条流再次混合 · MoE');param('MoE 的 RMSNorm 权重');
+  array(360,2,16,blue);result('归一化后按位置展平','2 × 8192');
+  branch(twin);
+  pairText('读取门控','写入系数');
+  pairWeights('降维 · 8192 × 256','写入 · 8192 × 4');
+  pairPlates(4,2,5,4,violet);down(twin);
+  pairText('÷ 4，再做 SiLU','÷ 4，再做 sigmoid');
+  pairWeights('升维 · 256 × 8192','');
+  pairText('sigmoid，拆成 4 条流','乘 2，留到 MoE 写回');
+  slot(65,cy=>{
+   plate(-125,cy,205,46,2,12,mint);
+   numberMatrix(125,cy,202,[writeCoeffs.slice().reverse().map(fixed)],mint,()=>false,30)
+  });
+  note('左路门值与归一化结果逐格相乘，再对四条流取平均');
+  slot(38,cy=>{line(-125,cy-18,-125,cy,ink,1.7);line(-125,cy,0,cy,ink,1.7);arrow([0,cy],[0,cy+17])});
+  array(280);result('专家输入 X','2 × 2048');break
+ case 'router':
+  param('×  路由矩阵 · 2048 × 256');array(284,7,12,violet,13);
+  down();array(418,2,32,mint,25,i=>active&&beat===i);result('每位专家一列','2 × 256');
+  note('把第 2 行的 256 个分数折成 8 行，金色为前 8 名');
+  slot(140,cy=>plate(0,cy,384,120,8,32,blue,undefined,(i,j)=>expertIDs.includes(32*i+j)));
+  break
+ case 'eight':
+  title('只保留最高的 8 个分数');note('「人工智能」的专家编号和分数 · 从高到低');
+  table([expertIDs,logits8.map(fixed)],434,blue,(_,j)=>active&&j===Math.floor(p*8));
+  op('逐格取指数 · 上方分数显示到三位小数');table([logits8.map(x=>Math.round(Math.exp(x)))],434,sky);
+  op('除以 8 项的和 100');table([routeWeights.map(x=>Math.round(100*x)+'%')],434,mint);
+  result('路由权重','每行合计 100%');break
+ case 'group':
+  title('把两行输入按专家编号分组');
+  note('第 1 行「我喜欢」和第 2 行「人工智能」各选 8 位');
+  table([[7,18,3,28,11,92,8,24],expertIDs],414,blue,(r,j)=>j===0||r===1&&j===1);
+  down();branch(twin);pairText('7 号 · 两行','42 号 · 一行');
+  slot(80,cy=>{
+   numberMatrix(-125,cy,188,[['X₁','…'],['X₂','…']],mint,i=>i===1,32);
+   numberMatrix(125,cy,188,[['X₂','…']],mint,()=>true,32)
+  });
+  pairText('2 × 2048','1 × 2048');note('只展开两组 · 原始行号保留到汇总时');break
+ case 'ssd':
+  title('按需加载 · 命中和未命中');
+  choose('cache',['42 号未命中','42 号已缓存']);
+  pairText('7 号 · 命中','42 号 · '+(demo.cache?'命中':'未命中'));
+  pairWeights('从统一内存复用',demo.cache?'从统一内存复用':'从 SSD 调入');
+  pairPlates(4,4,6,6,violet);down(twin);
+  pairText('权重已就绪',!demo.cache&&active&&beat<2?'等待读入':'权重已就绪');
+  note('GPU 使用就绪的权重 · 命中情况为示例');
+  slot(34,cy=>{line(-125,cy-16,-125,cy,ink,2);line(-125,cy,0,cy,ink,2);arrow([0,cy],[0,cy+16])});break
+ case 'expert':
+  title('7 号专家 · 取「人工智能」这一行');
+  slot(50,cy=>{band.inlet=cy;numberMatrix(0,cy,244,[expertX],blue,()=>false,32)});
+  note('投影从 2048 维降到 512 维，示例从 3 维降到 2 维');
+  branch(twin);pairWeights('× W_Up · 2048 × 512','× W_Gate · 2048 × 512');
+  slot(113,cy=>axis(twin,(x,i)=>numberMatrix(x,cy,160,i?gateW:upW,violet,(_,j)=>active&&i===beat&&j===Math.floor(part%1*2),31)));
+  down(twin);pairText('按列点积','按列点积');
+  slot(77,cy=>axis(twin,(x,i)=>numberMatrix(x,cy,207,[0,1].map(j=>[expertX.map((v,r)=>v+'×'+numArg((i?gateW:upW)[r][j])).join(' + ')]),sky,r=>active&&i===beat&&r===Math.floor(part%1*2),31)));
+  pairText('Up','Gate');
+  slot(48,cy=>axis(twin,(x,i)=>numberMatrix(x,cy,164,[i?gateY:upY],mint,()=>false,33)));
+  slot(84,cy=>{line(-125,cy-42,-125,cy+42,ink,2);textAt('逐格 SiLU',125,cy-24,201);numberMatrix(125,cy+14,174,[gateY.map(v=>fixed(silu(v)))],mint,()=>false,32)});
+  break
+ case 'gated':
+  title('Up ⊙ SiLU(Gate)');
+  table([upY.map((x,i)=>x+' × '+fixed(silu(gateY[i])))],322,sky,(_,i)=>active&&beat===i);
+  down();table([feature.map(fixed)],240,mint,(_,i)=>active&&beat===i);result('中间特征','真实一行 1 × 512');break
+ case 'downProj':
+  param('×  Down 矩阵 · 512 × 2048',300);
+  table(downW,266,violet,(_,i)=>active&&beat===i);down();
+  table([downW[0].map(x=>fixed(feature[0])+'×'+numArg(x)),downW[1].map(x=>'0×'+x)],425,sky,(_,i)=>active&&beat===i);
+  op('逐列相加');table([downY.map(fixed)],333,mint,(_,i)=>active&&beat===i);
+  result('7 号专家的输出','真实一行 1 × 2048');note('归还原位置，下面追踪第一个特征');break
+ case 'gather':
+  title('同一位置、同一列，按路由权重求和');
+  note('点击一行查看该专家的贡献 · 其余 7 位给定示例值');
+  slot(34,cy=>['专家','输出','权重','乘积'].forEach((s,i)=>textAt(s,(i-1.5)*102,cy,95,gray,17)));
+  slot(279,cy=>{
+   numberMatrix(0,cy,408,expertIDs.map((id,i)=>[id,fixed(expertOut[i]),fixed(routeWeights[i]),fixed(contributions[i])]),mint,i=>i===demo.route,33);
+   expertIDs.forEach((_,i)=>band.picks.push({x:0,cy:cy+(i-3.5)*33,w:410,h:33,target:node,offset:.4,setting:'route',value:i}))
+  });
+  op('Σ  最后一列相加');table([[fixed(sum(contributions))]],132,mint);
+  result('路由专家汇总','2 × 2048');break
+ case 'shared':
+  title('另加一位共享专家');
+  note('共享专家对两行都执行 Up、Gate、Down，不占路由名额');
+  param('共享专家权重与独立门控权重',323);
+  op('同一格的共享输出 × sigmoid(门控分数)');
+  table([[fixed(sharedOut)+' × sigmoid(0)']],305,sky);
+  down();table([[fixed(sharedOut*sharedGate)]],140,mint);
+  op('加上路由结果 '+fixed(sum(contributions)));
+  table([[deltaMoe.toFixed(2)]],140,mint);note('该格保留两位小数，其他位置同样汇总');
+  array(329,2,14,mint,24,(i,j)=>i===1&&j===0);result('MoE 更新量 Δ₂','2 × 2048');break
+ case 'phrase':
+  title('第 2 层 · PLE 读取原始 ID');
+  note('第 2 个位置取相邻 ID，开头缺失处用 EOS 补齐');
+  branch(twin);pairText('2-gram','3-gram');
+  slot(49,cy=>axis(twin,(x,i)=>numberMatrix(x,cy,226,[i?['EOS',111721,109015]:[111721,109015]],blue,()=>false,32)));
+  pairText('8 组哈希','8 组哈希');pairPlates(1,1,8,8,blue);
+  pairWeights('2-gram 嵌入表','3-gram 嵌入表');down(twin);
+  slot(128,cy=>axis(twin,(x,i)=>plate(x,cy,180,114,8,7,mint,undefined,(r)=>active&&beat===i&&r===Math.floor(part%1*8))));
+  pairText('8 × 128','8 × 128');join(twin);
+  array(356,1,16,mint,28);result('16 行按特征拼接','1 × 2048');break
+ case 'pleProj':
+  title('同一行投影出补充值和四把键');branch(twin);
+  pairWeights('× W_V · 2048 × 2048','× W_K · 2048 × 8192');
+  pairPlates(5,5,6,12,violet);down(twin);pairText('1 份补充向量','4 把键，各 2048 维');
+  pairPlates(1,4,8,8,mint);
+  note('补充向量留给后面的乘法，这里先处理四把键');
+  param('键与残差流的 RMSNorm 权重',330);
+  op('各自归一化，与对应流点积，再除以 √2048');
+  table([pleScore.map(fixed)],363,sky);
+  note('四个缩放分数 · 取便于手算的示例值');break
+ case 'pleGate':
+  op('保留正负号，对绝对值开平方');
+  table([pleLogit.map(fixed)],350,sky);op('逐格 sigmoid');
+  table([pleGates.map(fixed)],350,mint,(_,i)=>active&&beat===i);
+  op('乘补充向量的同一格 · 假设为 4');
+  table([pleValues.map(fixed)],350,mint,(_,i)=>active&&beat===i);
+  result('四条流的补充值 B','每条 2048 维');break
+ case 'pleWindow':{
+  title('PLE 短卷积 · 每隔 3 个位置取一次');
+  choose('ple',['流 1','流 2','流 3','流 4']);
+  const c=demo.ple;
+  param('B 的 RMSNorm 权重');note('归一化需要完整一行，示例给定该格为 '+pleNorm[c]);
+  table([['前 9 行','前 6 行','前 3 行','当前行'],[0,0,0,pleNorm[c]]],377,blue,(_,i)=>i===3);
+  param('⊙  本通道的卷积核');table([pleKernels],377,violet);
+  op('逐格相乘');table([[0,0,0,pleNorm[c]*pleKernels[3]]],377,sky);
+  op('求和，再做 SiLU');table([[fixed(pleConv[c])]],142,mint);
+  result('流 '+(c+1)+' 的卷积补充值','');break
+ }
+ case 'pleAdd':
+  title('原值 + 门控补充 B + 卷积补充');
+  note('从上往下依次是原值、B 和卷积结果，每列一条流');
+  table([afterMoe,pleValues,pleConv].map(xs=>xs.map(fixed)),385,sky,(_,j)=>active&&beat===j);
+  op('逐列相加');table([pleOut.map(fixed)],385,mint,(_,j)=>j===demo.ple);
+  result('PLE 写回','2 × 4 × 2048');break
+ case 'repeat23':
+  for(let l=2;l<=3;l++){
+   title('第 '+l+' 层 · '+(l===2?'从 PLE 写回后继续':'使用本层独立的状态'));
+   for(const name of ['GDN','MoE']){
+    note('重新混合 · '+name+' · 写回');
+    array(297,2,12,mint,18,(_,j)=>active&&beat===l-2&&j===Math.floor(part%1*12));down([0],25)
+   }
+  }
+  slot(148,cy=>streamStack(-36,cy,218,144,1,17));
+  result('第 3 层输出','2 × 4 × 2048');break
+ case 'qkv':
+  title('第 4 层 · Attention');param('本层归一化与混合权重');
+  array(290);result('四条流混合成一份输入','2 × 2048');
+  branch(streams);
+  slot(42,cy=>axis(streams,(x,i)=>weightTag(x,cy,'× '+['W_Q','W_K','W_V','W_Z'][i],108,31,17)));
+  four(i=>'2048 × '+[4096,512,512,4096][i]);
+  slot(90,cy=>axis(streams,(x,i)=>plate(x,cy,100,76,6,i===0||i===3?8:3,violet)));
+  down(streams);
+  slot(58,cy=>axis(streams,(x,i)=>plate(x,cy,100,45,2,i===0||i===3?16:2,mint)));
+  four(i=>['Q · 16 头','K · 2 头','V · 2 头','Z · 16 头'][i]);
+  note('每头 256 维 · 每 8 个 Q 头共用一组 K、V');break
+ case 'position':
+  four(i=>['RMSNorm','RMSNorm','保留 V','保留 Z'][i]);
+  four(i=>['RoPE','RoPE','写入缓存','输出门控'][i]);
+  slot(61,cy=>axis(streams,(x,i)=>plate(x,cy,100,46,2,6,i===1||i===2?mint:blue)));
+  note('看一个查询头，取旋转后的 Q、K 和对应的 V');
+  note('只列前两维，其他维对点积的贡献设为零');
+  choose('key',['K₂ = [4, 4]','K₂ = [8, 8]']);
+  slot(32,cy=>axis(lanes,(x,i)=>textAt(['Q','K 缓存','V 缓存'][i],x,cy,148)));
+  slot(86,cy=>axis(lanes,(x,i)=>numberMatrix(x,cy,136,[att.Q,att.K,att.V][i],i?mint:blue,r=>i===0&&r===demo.att,33)));
+  break
+ case 'attScores':
+  title('一个查询头 · Q × Kᵀ');
+  selectQuery();note('把两行 K 横竖交换，再与上方 Q 相乘');
+  table([0,1].map(j=>att.K.map(r=>r[j])),212,blue);
+  down();table(att.Q.map(q=>att.K.map(k=>q.map((x,i)=>x+'×'+k[i]).join(' + '))),376,sky,i=>i===demo.att);
+  op('每格单独相加');
+  table(att.raw,247,mint,i=>i===demo.att);result('点积分数','2 × 2');break
+ case 'mask':
+  op('每格 ÷ √256，也就是 ÷ 16');
+  table(att.scaled,237,sky,i=>i===demo.att);
+  op('加上因果掩码');table([[0,'−∞'],[0,0]],245,blue,(r,j)=>r<j);
+  down();table(att.masked.map(r=>r.map(x=>x===-Infinity?'−∞':x)),245,mint,i=>i===demo.att);
+  note('行代表查询位置，列代表被查询的位置');break
+ case 'prob':
+  title('Softmax · 每行单独计算');
+  op('e 的分数次方，负无穷对应 0');
+  table(att.masked.map(r=>r.map(x=>fixed(Math.exp(x)))),278,sky,i=>i===demo.att);
+  op('各自除以本行的指数和');
+  table(att.masked.map(r=>r.map(x=>fixed(Math.exp(x))+' ÷ '+fixed(sum(r.map(Math.exp))))),421,sky,i=>i===demo.att);
+  down();table(att.prob.map(r=>r.map(x=>+(100*x).toFixed(1)+'%')),299,mint,i=>i===demo.att);
+  result('注意力权重','每行合计 100%');break
+ case 'weighted':{
+  const r=demo.att,w=att.prob[r];
+  title('上方权重矩阵 × 缓存里的 V');
+  selectQuery();slot(80,cy=>{band.vIn=cy;numberMatrix(0,cy,230,att.V,blue,()=>false,32)});
+  note('第 '+(r+1)+' 行的两个权重分别乘 V 的两行');
+  table(att.V.map((row,i)=>row.map(x=>fixed(w[i])+' × '+x)),342,sky,i=>active&&i===beat);
+  down();table(att.V.map((row,i)=>row.map(x=>fixed(x*w[i]))),275,sky);
+  op('逐列求和，填回第 '+(r+1)+' 行');
+  table(att.out.map(row=>row.map(fixed)),275,mint,i=>i===r);
+  result('一个头的结果','2 × 256，图示前两维');break
+ }
+ case 'attOut':
+  title('给这个头的输出逐格乘门值');
+  note('沿用上方两行，假设 Z 的前两维都是 0');
+  op('⊙ sigmoid(Z)');table([[.5,.5],[.5,.5]],260,blue);
+  down();table(att.out.map(row=>row.map(x=>fixed(x*.5))),270,mint,i=>i===demo.att);
+  op('沿特征拼接全部 16 个头');array(360,2,16);
+  result('拼接结果','2 × 4096');
+  param('×  输出投影 · 4096 × 2048');array(149,7,5,violet,14);
+  down();array(285);result('Attention 更新量','2 × 2048');break
+ case 'attWrite':
+  title('第 4 层的两次写回');
+  op('各流原值 + 各自的系数 × Attention 更新量');
+  slot(145,cy=>streamStack(-36,cy,212,137,1,17));
+  down();param('本层 MoE 的混合与专家权重');
+  note('重新混合，路由 8 位专家，加上共享专家');
+  array(285);result('MoE 更新量','2 × 2048');
+  op('加回刚才的四条流');
+  slot(145,cy=>streamStack(-36,cy,212,137,1,17));result('第 4 层输出','2 × 4 × 2048');break
+ case 'layers':{
+  title('每四层一组，逐层传递四条流');
+  note('点选一组，查看下面四层的处理顺序');
+  const group=active?beat:9;
+  for(let j=0;j<10;j++)slot(36,cy=>{
+   const label='第 '+(j*4+1)+' 至 '+(j*4+4)+' 层';
+   box(0,cy,319,30,j===group?gold:j===0?sky:mint,6,ink,1.2);
+   textAt(label+(j===0?' · 已展开':''),0,cy,294,ink,17);
+   pick(0,cy,335,36,node,j)
+  });
+  op('第 '+(group+1)+' 组 · 每一层都做两次写回');
+  for(let j=0;j<4;j++){
+   slot(37,cy=>{
+    const layer=group*4+j+1;
+    box(0,cy,362,31,j===3?blue:mint,6,ink,1);
+    textAt('第 '+layer+' 层  ·  '+(layer===2?'PLE + ':'')+(j===3?'Attention':'GDN')+' 和 MoE',0,cy,342,ink,17);
+    pick(0,cy,363,36,node,group)
+   });
+   if(j!==3)down([0],22)
+  }
+  break
+ }
+ case 'layerOutput':
+  title('共 30 层 GDN、10 层 Attention');
+  note('40 层都包含 MoE，只有第 2 层额外做 PLE');
+  slot(153,cy=>streamStack(-36,cy,220,148,1,17));
+  result('第 40 层输出','2 × 4 × 2048');break
+ case 'last':
+  title('最后一次混合四条流');
+  param('最终 RMSNorm 和读取门控权重',317);
+  op('逐流归一化，乘门值');
+  slot(58,cy=>axis(streams,x=>plate(x,cy,98,45,2,5,mint)));
+  join(streams);op('相同位置相同特征，四个数取平均');
+  array(319,2,14,mint,24,i=>i===1);result('最终隐状态','2 × 2048');
+  op('只取最后一行「人工智能」');
+  down();array(319,1,14,blue,27);result('词表投影输入','1 × 2048');break
+ case 'vocab':
+  title('LM Head · 给词表中的 ID 打分');
+  note('另取两维示例，省略项对点积的贡献设为 0');
+  table([[...vocabX,'…']],257,blue);param('×  词表矩阵 · 2048 × 248320',321);
+  table([...vocabW,['…','…','…']],322,violet,(_,j)=>j===beat&&active);
+  down();table([scores.map((_,j)=>'2×'+vocabW[0][j]+' + '+vocabW[1][j])],431,sky,(_,i)=>i===beat&&active);
+  table([['你','很','人工','…'],[...scores.map(fixed),'…']],386,mint,(_,i)=>active?i===beat:i===0);
+  result('词表分数 logits','1 × 248320');break
+ case '你':
+  op('贪心选择 · 假设其余分数都更低');
+  table([['最高分','对应文字'],[fixed(Math.max(...scores)),'你']],270,mint,i=>i===1);
+  note('第 3 个 ID 已选出，缓存仍只覆盖前 2 个位置');
+  note('下面是同一起点的两种解码方式，按列往下读');break
+ case 'decodePair':{
+  const a=nodes.find(n=>n.section===11),b=nodes.find(n=>n.section===12);
+  const {n,extra,accepted,text,draftWords}=verification();
+  const which=view?.item.section===12?1:0,stageNo=band.phase;
+  if(!stageNo)branch(twin);else down(twin);
+  function cell(h,fn){
+   slot(h,cy=>axis(twin,(x,i)=>{
+    const target=i?b:a;
+    const offset=0;
+    fn(x,cy,i,active&&which===i);
+    pick(x,cy,232,h,target,offset)
+   }))
+  }
+  const labels=(l,r,c=ink)=>cell(34,(x,y,i,on)=>textAt(i?r:l,x,y,224,on?ochre:c,17,on?740:600));
+  const params=(l,r)=>cell(44,(x,y,i)=>weightTag(x,y,i?r:l,220,32,16));
+  const duo=(left,right,lit=()=>false)=>cell(Math.max(left.length,right.length)*30+17,(x,y,i,on)=>{
+   numberMatrix(x,y,210,i?right:left,i?sky:mint,(r,j)=>lit(i,r,j,on),30)
+  });
+  switch(stageNo){
+  case 0:
+   labels('A · 普通解码','B · DFlash2');
+   params('词嵌入表 E','草稿模型权重');
+   labels('取「你」对应的一行','用「你」和已有上下文');
+   duo([['新行','…']],[draftWords]);
+   labels('1 × 2048','提议 3 个后续候选');
+   labels('复制 4 份','拼上已选出的「你」');
+   cell(124,(x,y,i)=>i?numberMatrix(x,y,185,col(['你',...draftWords]),blue,r=>r===0,27):plate(x,y,185,103,4,7,mint));
+   labels('1 × 4 × 2048','4 个待验证位置');break
+  case 1:
+   params('各层独立权重','主模型权重');
+   labels('复用 S₂ 和卷积历史','一次验证这条候选路径');
+   duo([['S₂','新行'],['更新为','S₃']],[['你',draftWords[0]],draftWords.slice(1)]);
+   labels('PLE 使用最近的 ID','换草稿 · 连续匹配数');
+   slot(46,cy=>{
+    textAt('Attention 追加 K₃、V₃',-125,cy,220,ink,17);
+    for(let i=0;i<=3;i++){
+     const x=125+(i-1.5)*54;
+     box(x,cy,46,37,n===i?gold:white,7,ink,1.2);textAt(i+'',x,cy,40);
+     band.picks.push({x,cy,w:51,h:43,target:b,offset:.25,setting:'accept',value:i})
+    }
+   });
+   labels('绿色历史，金色新行','草稿  /  主模型预测');
+   duo([['K₁','V₁'],['K₂','V₂'],['K₃','V₃']],draftWords.map((w,i)=>[w,i<n?w:i===n?extra:'—']),
+    (i,r)=>i?r<n?mint:r===n?gold:false:r===2);
+   labels('缓存长度变为 3',n===3?'全部通过，额外预测一项':'首次不匹配时停止');break
+  case 2:
+   labels('新 Q₃ 查询全部三行','保留连续通过的前缀');
+   duo([['Q₃K₁ᵀ','Q₃K₂ᵀ','Q₃K₃ᵀ']],[['已通过',n+' 项']]);
+   labels('缩放、Softmax、乘 V','未通过的状态不保留');
+   duo([['权重','× V'],['得到','新行']],[['缓存到','位置 '+(3+n)],['待处理',extra]]);
+   labels('每层重新选择专家','主模型给出下一项');
+   duo([['8 位','+ 共享']],[[extra]]);
+   labels('写回并做最终混合','等待下一轮输入');break
+  case 3:
+   labels('词表投影 · 1 × 248320','已确认的文字片段');
+   duo([['喜欢','很','…'],[8.1,6.5,'…']],[['已确认',['你',...accepted].join('')],['另选',extra]]);
+   labels('贪心选择「喜欢」','分词器解码');
+   cell(58,(x,y,i,on)=>chip(x,y,i?text:'你喜欢',220,on?gold:mint,17,41));
+   note('按相同规则继续生成，遇到停止条件时结束');
+   note('仅示意一条候选路径，接受数量与速度均非实测');break
+  }
+  break
+ }
+ default:throw Error('遗漏步骤 '+kind)
+ }
+ slot(14);
+ return y
+}
+// 每个区段单独栅格化，拼成一张长图。滚动无需重绘，播放只更新有变化的区段。
+function createSurface(w,h){
+ const canvas=document.createElement('canvas');
+ const scale=Math.min(devicePixelRatio||1,expanded()?1.65:2.5);
+ canvas.width=Math.round(w*scale);canvas.height=Math.round(w*h/W*scale);
+ canvas.style.height=w*h/W+'px';
+ cv.append(canvas);
+ const c=canvas.getContext('2d');
+ c.setTransform(canvas.width/W,0,0,canvas.height/h,0,0);
+ c.lineJoin='round';c.lineCap='round';
+ return c
+}
+function layoutJourney(w){
+ let top=0;
+
+ for(let n=0;n<journey.length;){
+  const first=journey[n],type=gdnStep(first.kind)?.type;
+  if(first.section===12)break;
+  const pair=first.section===11;
+  const count=type==='project'||type==='conv'?gdnBranches.length:1;
+  const phase=pair?first.begin-starts[11]:null;
+  const nodes=pair?[first,journey.find(x=>x.begin===starts[12]+phase)]:journey.slice(n,n+count);
+  const band={nodes,kind:pair?'decodePair':first.kind,phase,top,picks:[]};
+  band.height=composeBand(band,null);
+  Object.assign(band,{center:top+band.height/2,half:band.height/2,end:top+band.height});
+  band.context=createSurface(w,band.height);
+  bands.push(band);
+  for(const node of nodes)rows[journey.indexOf(node)]=band;
+  top=band.end;n+=count
+ }
+ return top
+}
+function drawChain(view){
+ const current=rows[view.n];
+ for(const band of bands){
+  const on=band===current;
+  const linked=band.end===current.top;
+  const key=[yaw,pitch,trackedRow,on||linked?view.at:'rest'].join('/');
+  if(key===band.last)continue;
+  band.last=key;band.picks=[];
+  ctx=band.context;
+  ctx.clearRect(0,0,W,band.height);ctx.save();ctx.translate(W/2,0);
+  if(on)box(0,band.center-band.top,Math.min(W-10,680),band.height-4,'#fff1c7',14,'#ce972f',1.3);
+  composeBand(band,view);
+  const kind=band.kind,section=band.nodes[0].section;
+  // 原值和专家输入各保留一份，跨过中间的计算，直接接到各自的使用位置。
+  function bypass(x,start,end,label,enter,exit){
+   const c='#3573a3',side=Math.sign(x);
+   if(enter!==null)line(enter,start,x,start,c,2);
+   line(x,start,x,end,c,2);
+   if(label){
+    const cy=(start+end)/2;
+    box(x,cy,25,48,sky,5,c,1.3);
+    [...label].forEach((v,i)=>txt(v,x,cy+(i-.5)*19,15,'#255684'))
+   }
+   if(exit!==null){
+    line(x,end,exit,end,c,2);
+    for(const d of [-5,5])line(exit+side*9,end+d,exit,end,c,2)
+   }
+  }
+  if(kind==='gdnOutput')bypass(-246,band.height-31,band.height,'',-112,null);
+  if(kind==='inject'){
+   bypass(-246,0,band.height,'',null,null);
+   box(-246,band.height/2,39,29,sky,6,'#3573a3',1.2);
+   textAt('Δ₁',-246,band.height/2,32,'#255684',17)
+  }
+  if(kind==='add')bypass(-246,0,51,'',null,-122);
+  if(section>=1&&section<=4){
+   const first=kind==='split',last=kind==='add',x=Math.min(W/2-14,302);
+   bypass(x,first?band.height-31:0,last?band.inlet:band.height,
+    ['gateDown','projectQ','gdnHeads'].includes(kind)?'原值':'',first?119:null,last?231:null)
+  }
+  if(section===5||kind==='expert'){
+   const first=kind==='merge',last=kind==='expert',x=Math.min(W/2-14,302);
+   bypass(x,first?band.height-31:0,last?band.inlet:band.height,
+    kind==='eight'?'输入':'',first?110:null,last?129:null)
+  }
+  // V 从缓存直接进入加权汇总；Q、K 沿中轴先计算查询权重。
+  if(['attScores','mask','prob','weighted'].includes(kind)){
+   const begin=kind==='attScores',finish=kind==='weighted';
+   if(begin)line(164,0,164,21,teal,1.8);
+   bypass(244,begin?21:0,finish?band.vIn:band.height,kind==='mask'?'缓存':'',begin?164:null,finish?123:null)
+  }
+  // 归一化结果的旁路。G 在中线下传，N 直到逐元素相乘才再次参与。
+  if(section===2&&kind!=='gateMean'){
+   const x=-Math.min(W/2-14,302),start=kind==='norm'?band.height-59:0;
+   const end=kind==='gateProduct'?49:band.height;
+   if(kind==='norm')line(-135,start,x,start,'#3573a3',2);
+   line(x,start,x,end,'#3573a3',2);
+   if(kind==='gateProduct'){
+    line(x,end,-120,end,'#3573a3',2);
+    line(-129,end-5,-120,end,'#3573a3',2);line(-129,end+5,-120,end,'#3573a3',2)
+   }else if(kind==='gateAct'||kind==='gateUp'){
+    box(x,band.height/2,23,30,sky,5,'#3573a3',1.3);txt('N',x,band.height/2,16,'#255684')
+   }
+  }
+  ctx.restore()
+ }
+}
+function pickChain(x,y){
+ const band=bands.find(b=>y<b.end)||bands.at(-1);
+ const u=x-W/2,v=y-band.top;
+ const hit=band.picks.find(p=>Math.abs(p.x-u)<=p.w/2&&Math.abs(p.cy-v)<=p.h/2);
+ let node=band.nodes[0],offset=0;
+ if(hit?.jump){jumpToKind(hit.jump);return}
+ if(hit?.setting){
+  demo[hit.setting]=hit.value;
+  for(const b of bands)if(b.nodes[0].section===band.nodes[0].section)b.last=null
+ }
+ if(hit?.option){
+  choice[hit.option]=hit.value;
+  memoryRows[2]=secondMemory();
+  for(const b of bands)if(b.nodes[0].mem?.t===2||b.kind==='matrix')b.last=null
+ }
+ if(hit){node=hit.target;offset=hit.offset}
+ else if(band.nodes.length===3){
+  node=band.nodes[clamp(Math.round(u/164)+1,0,2)];
+  offset=locate().item===node?(Math.floor(locate().part)+1)%2:0
+ }else if(band.kind==='embed')offset=u>0?1:0;
+ else if(band.kind==='gateProduct')offset=(clamp(Math.round((u+180)/120),0,3)+.5)/4;
+ else if(band.kind==='decodePair'&&u>0)node=band.nodes.find(n=>n.section===12);
+ play(false);time=(node.begin+offset+.001)/beats;render()
+}
+function drawOverview(view){
+ const h=H/flow.length,font=clamp(h*.37,12,16),narrow=W<650,rail=narrow?20:28;
+ for(let i=0;i<flow.length;i++){
+  const cy=(i+.5)*h,active=index===i;
+  if(active)box(W/2,cy,W-10,h-3,'#fff1c7',8,'#ce972f',1.2);
+  if(i<flow.length-1&&i!==11)line(rail,cy+11,rail,cy+h-11,ink,1.5);
+  box(rail,cy,22,22,active?gold:i<index?mint:white,11,ink,1.1);
+  txt(pad(i+1),rail,cy,11);
+  const left=rail+21;
+  ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle=ink;
+  ctx.font='680 '+font+'px system-ui';
+  ctx.fillText(rowLabels[i],left,cy-(narrow?h*.18:0),W*(narrow?.56:.3)-left);
+  ctx.font='520 '+(narrow?11:font*.95)+'px system-ui';ctx.fillStyle=gray;
+  ctx.fillText(active?view.item.label:titles[i],narrow?left:W*.37,cy+(narrow?h*.19:0),W*(narrow?.74:.36));
+  ctx.textAlign='right';ctx.fillStyle=teal;ctx.font='630 '+font*.94+'px system-ui';
+  ctx.fillText(i===12?'「'+verification().text+'…」':outcomes[i],W-17,cy-(narrow?h*.18:0),W*(narrow?.37:.24));ctx.restore();
+  if(active)line(left,cy+h/2-2,left+(W-left-15)*view.local/flow[i][3],cy+h/2-2,'#c97c0a',2)
+ }
+}
+function drawJourney(view){
+ const t=Math.floor(view.local);
+ describeFlow(index,t,view.local-t);
+ if(expanded())drawChain(view);
+ else drawOverview(view)
+}
+
+function setChapter(i){
+ index=i;last[1]=i;
+ const nav=$('nav');[...nav.children].forEach((b,j)=>b.setAttribute('aria-current',i===j));
+ const active=nav.children[i];
+ if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientWidth/2+active.offsetWidth/2;
+ $('over').textContent='完整推理  /  '+pad(i+1)+' · '+flow[i][0];
+ $('record').hidden=false;
+ $('title').textContent=flow[i][1];
+ $('sub').textContent=flow[i][2];
+ $('note').textContent=i===0?'正文 2 个 token · 向量只列首尾两个数':i===1?'整张矩阵复制四份 · 首值保留四位小数':'方块缩绘，后续数值及生成结果为示例';
+ $('track').hidden=i!==1||!detail;
+ $('keys').hidden=i===1&&detail;
+ cv.setAttribute('aria-label',flow[i][1]+'。'+flow[i][2]);
+ $('next').innerHTML=(i===flow.length-1?'回到开头':'跳到 · '+flow[i+1][0])+icon('next');
+ if(!detail){
+  $('note').textContent='沿箭头向下读 · 并排的列表示分支 · 单击矩阵查看这一步';
+  $('next').textContent='从头播放'
+ }
+ const hash='#flow-'+(i+1);if(location.hash!==hash)history.replaceState(null,'',hash)
+}
+
+function scene(){return (mode?flow:lab)[index]}
+const duration=()=>mode?1.8:index===3||index===4?2.15:1.95;
+function render(){
+ const frames=mode?beats:scene()[3],at=time*frames,t=clamp(Math.floor(at),0,frames-1),f=at-t;
+ hits=[];if(!expanded())ctx.clearRect(0,0,W,H);
+ if(mode){
+  const view=locate();
+  if(view.item.section!==index)setChapter(view.item.section);
+  drawJourney(view)
+ }else drawLab(index,t,f);
+ $('counter').textContent=pad(t+1)+' / '+pad(frames);
+ $('slider').value=Math.round(time*Number($('slider').max));
+ $('slider').setAttribute('aria-valuetext','第 '+(t+1)+' 步，共 '+frames+' 步');
+ $('back').disabled=t===0;$('ahead').disabled=t===frames-1;
+ $('iso').setAttribute('aria-pressed',pitch<1.55);$('flat').setAttribute('aria-pressed',pitch>=1.55);
+}
+function resize(){
+ const w=Math.max(1,cv.clientWidth);
+ small=w<600;W=small?550:960;H=small?595:396;
+ for(const layer of cv.children)layer.width=1;
+ bands=[];rows=[];cv.replaceChildren();
+ if(expanded()){
+  W=detail?535:clamp(w,552,890);H=layoutJourney(w)
+ }else{
+  if(mode){
+   W=w;
+   const top=document.querySelector('header').offsetHeight+parseFloat(getComputedStyle(document.querySelector('main')).marginTop)+document.querySelector('.tools').offsetHeight;
+   const bottom=document.querySelector('.equation').offsetHeight+document.querySelector('.controls').offsetHeight;
+   H=clamp(innerHeight-top-bottom-21,flow.length*(w<650?31:28),flow.length*58);
+  }
+  ctx=createSurface(w,H)
+ }
+ render()
+}
+function status(){
+ const key=playing?'pause':time>=1?'replay':'play';
+ $('play').innerHTML=icon(key);
+ $('play').setAttribute('aria-label',playing?'暂停':time>=1?'重播':'播放');
+ $('play').title=$('play').getAttribute('aria-label')
+}
+let handle=0;
+function play(on){
+ cancelAnimationFrame(handle);playing=on;
+ if(on){if(time>=1)time=0;prev=performance.now();handle=requestAnimationFrame(tick)}
+ status()
+}
+function tick(now){
+ if(!playing)return;
+ time=clamp(time+Math.min(.1,(now-prev)/1000)*Number($('rate').value)/(duration()*(mode?beats:scene()[3])));prev=now;
+ render();
+ if(time>=1){
+   if(!mode && $('chain').checked && index+1<lab.length){openScene(mode,index+1);play(true)}
+   else play(false);
+ }else handle=requestAnimationFrame(tick)
+}
+function step(n){
+ play(false);const frames=mode?beats:scene()[3];
+ const offset=mode?.39:.01;
+ time=(clamp(Math.min(frames-1,Math.floor(time*frames))+n,0,frames-1)+offset)/frames;
+ status();render();
+ if(expanded())scrollToStep(true)
+}
+const last=[3,0];
+$('keys').after($('track'));
+function openScene(m,i){
+ mode=m;index=i;last[m]=i;time=mode?(starts[i]+.00001)/beats:0;play(false);
+ document.body.classList.toggle('journey',!!mode);
+ viewLayout();
+
+ $('zoom').hidden=!mode;
+ $('slider').max=mode?10000:1000;
+ $('slider').setAttribute('aria-label',mode?'整次推理播放进度':'本节播放进度');
+ $('auto').hidden=!!mode;
+ const set=mode?flow:lab,[name,title,desc]=scene();
+ $('lab').setAttribute('aria-pressed',!mode);$('flow').setAttribute('aria-pressed',!!mode);
+ $('navtitle').innerHTML=(mode?'推理流程':'图形与运算')+'<span class="num">'+pad(set.length)+' 节</span>';
+ const nav=$('nav'); nav.className=mode?'flow':'';
+ if(nav.dataset.mode!==String(mode)){
+  nav.dataset.mode=mode;nav.replaceChildren();
+  set.forEach(([label],j)=>{
+   const b=document.createElement('button');
+   b.innerHTML=(mode?'<span class="num">'+pad(j+1)+'</span>':glyph(j))+label;
+   b.onclick=()=>{const resume=mode&&playing;openScene(mode,j);if(resume)play(true)};nav.append(b)
+  })
+ }
+ [...nav.children].forEach((b,j)=>b.setAttribute('aria-current',j===index));
+ const active=nav.children[index];if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientWidth/2+active.offsetWidth/2;
+ $('over').textContent=(mode?'完整推理':'图例实验室')+'   /   '+pad(index+1)+'   ·   '+name;
+ document.querySelector('.hint').textContent=(!mode&&index<=5?['点选任意格','点选一行','点击板面选流','点选结果格反查行列','点选任意格','点选输出格'][index]+' · ':'')+'拖动旋转 · 双击复位 · 方向键逐步查看';
+ $('title').textContent=title;$('sub').textContent=desc;
+ $('keys').innerHTML=[[blue,'输入'],[violet,'模型参数'],[mint,'状态 / 结果'],[gold,'当前操作']].map(([c,s])=>c===violet?'<span class="key param" title="模型文件中的已训练参数">◆ '+s+'</span>':'<span class="key"><i style="background:'+c+'"></i>'+s+'</span>').join('');
+ $('record').hidden=!(mode&&index===0);
+ $('track').hidden=!(mode&&index===1);
+ $('keys').hidden=mode&&index===1;
+ $('note').textContent=mode&&index===0?'简化示例 · 只取正文的两个 token':mode?'形状对应本例，格子缩绘，数值与生成内容为示例。':index===0?'ID 和维度来自本例 · 方块中的数值为教学示例':index===3?'小矩阵手算示例 · 点击 Y 的任意格，反查对应行列':'小矩阵手算示例 · 行列从 1 开始编号';
+ if(mode&&index===1)$('note').textContent='板面只画部分行列 · 首值取自本机词嵌入表，保留四位小数';
+ $('next').innerHTML=(i===set.length-1?(mode?'回到输入':'开始推理'):'下一节 · '+set[i+1][0])+icon('next');
+ $('jump').innerHTML=(mode?'返回图例实验室':'进入完整推理')+icon('next');
+ cv.setAttribute('aria-label',title+'。'+desc+'。使用左右方向键逐步查看。');
+ const hash='#'+(mode?'flow':'lab')+'-'+(i+1);
+ if(window.location.hash!==hash)history.replaceState(null,'',hash);
+ if(mode){
+  setChapter(i);
+  document.querySelector('.hint').textContent='沿时间轴播放，画布保持固定';
+ }
+ resize()
+ if(expanded())scrollToStep()
+}
+function viewLayout(){
+ const full=mode&&fit&&!detail;
+ document.body.classList.toggle('fit',!!full);
+ document.body.classList.toggle('detail',!!mode&&detail);
+ $('fit').hidden=!mode;
+ $('fit').textContent=full?'纵向展开':'适应全图';
+ $('fit').setAttribute('aria-pressed',!!full);
+ $('zoom').textContent=detail?'返回全程':'放大细节';
+ $('zoom').setAttribute('aria-pressed',detail);
+}
+function expanded(){return !!mode&&(detail||!fit)}
+function scrollToStep(onlyIfHidden=false){
+ // 仅在用户主动切换视图或导航时定位。播放和手动滚动互不干扰。
+ const rect=cv.getBoundingClientRect(),row=rows[locate().n];
+ const center=rect.top+row.center*rect.height/H,half=row.half*rect.height/H;
+ const top=document.querySelector('.tools').offsetHeight;
+ const bottom=innerHeight-document.querySelector('.equation').offsetHeight-document.querySelector('.controls').offsetHeight;
+ // 阅读点积时尽量把上一步的矩阵和本次的读数放在同一视口。
+ const {item,n}=locate(),input=rows[n-1];
+ if(item.kind==='layers'&&half*2>bottom-top){
+  const chosen=rect.top+(row.top+row.picks[Math.floor(locate().part)].cy)*rect.height/H;
+  if(onlyIfHidden&&chosen>top+20&&chosen<bottom-20)return;
+  window.scrollTo(0,Math.max(0,scrollY+chosen-(top+bottom)/2));return
+ }
+ const needsInput=['lookup','read','outer'].includes(item.mem?.key);
+ const start=needsInput&&input?.output?rect.top+(input.top+input.output-40)*rect.height/H:center-half;
+ const finish=needsInput&&row.output?rect.top+(row.top+row.output+38)*rect.height/H:center+half;
+ const fits=finish-start<=bottom-top;
+ if(onlyIfHidden&&(fits?start>=top&&finish<=bottom:center-half>=top&&center+half<=bottom))return;
+ const target=fits&&needsInput?Math.max(finish-bottom,Math.min(start-top,center-(top+bottom)/2)):center-(top+bottom)/2;
+ window.scrollTo(0,Math.max(0,scrollY+target))
+}
+function changeView(){
+ viewLayout();setChapter(index);resize();
+ if(expanded())scrollToStep();
+ else window.scrollTo(0,0)
+}
+$('locate').onclick=()=>scrollToStep();
+$('fit').onclick=()=>{fit=detail||!fit;detail=false;changeView()};
+$('zoom').onclick=()=>{detail=!detail;changeView()};
+$('lab').innerHTML=icon('lab')+'图例实验室';$('flow').innerHTML=icon('flow')+'完整推理';
+$('lab').onclick=()=>openScene(0,last[0]);$('flow').onclick=()=>openScene(1,last[1]);
+$('jump').onclick=()=>openScene(1-mode,last[1-mode]);
+$('next').onclick=()=>{
+ if(mode&&!detail){time=0;render();if(expanded())scrollToStep();play(true);return}
+ index===(mode?flow:lab).length-1?openScene(1,0):openScene(mode,index+1)
+};
+$('back').innerHTML=icon('back');$('ahead').innerHTML=icon('ahead');
+$('back').onclick=()=>step(-1);$('ahead').onclick=()=>step(1);$('play').onclick=()=>{
+ const replay=expanded()&&!playing&&time>=1;
+ play(!playing);
+ if(replay)scrollToStep()
+};
+$('slider').oninput=e=>{time=e.target.value/Number(e.target.max);play(false);render()};
+function reset(flat){yaw=flat?0:.39;pitch=flat?Math.PI/2:.87;render()}
+$('iso').onclick=()=>reset(false);$('flat').onclick=()=>reset(true);
+cv.ondblclick=()=>{if(!mode||!fit||detail)reset(false)};
+let drag;
+cv.onpointerdown=e=>{pointerStart=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]};
+cv.onpointermove=e=>{
+ if(mode&&!expanded())return;
+ if(!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4)return;
+ yaw=clamp(drag[2]+(e.clientX-drag[0])*.008,-1.22,1.22);
+ pitch=clamp(drag[3]+(e.clientY-drag[1])*.008,.39,1.5);
+ render()
+};
+cv.onlostpointercapture=()=>drag=null;
+cv.onpointerup=e=>{
+ if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;
+ const rect=cv.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;
+ if(mode){
+  if(expanded())pickChain(x,y);
+  else{play(false);time=(starts[clamp(Math.floor(y/H*flow.length),0,flow.length-1)]+.001)/beats;render()}
+  return
+ }
+ for(const [corners,idx] of hits.slice().reverse()){
+  if(corners.every(([a,b],i)=>{const [c,d]=corners[(i+1)%4];return (c-a)*(y-b)-(d-b)*(x-a)>=0})){
+   time=(idx+.01)/scene()[3];play(false);render();return
+  }
+ }
+};
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey||e.ctrlKey||['SELECT','INPUT'].includes(e.target.tagName))return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play(!playing)}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)});
+function jumpToKind(kind){
+ const target=journey.find(n=>n.kind===kind);
+ play(false);time=(target.begin+.39)/beats;render();
+ if(expanded())scrollToStep()
+}
+function loadScene(){
+ const jump={'#flow-4-memory':'memory','#flow-4-write':'outer1','#flow-4-update':'keep2','#flow-4-read':'read2'}[location.hash];
+ if(jump){openScene(1,3);jumpToKind(jump);return}
+ const target={'#flow-6-route':'eight','#flow-7-mix':'gather','#flow-8-ple':'pleWindow','#flow-9-att':'attScores','#flow-9-value':'weighted','#flow-13-verify':'verify'}[location.hash];
+ if(target){openScene(1,journey.find(n=>n.kind===target).section);jumpToKind(target);return}
+ if(location.hash==='#flow-4-conv'){
+  const conv=journey.find(o=>o.kind==='convQ');
+  openScene(1,conv.section);
+  time=(conv.begin+1.39)/beats;render();
+  if(expanded())scrollToStep();
+  return
+ }
+ if(location.hash==='#flow-3-mix'){
+  const product=journey.find(o=>o.kind==='gateProduct');
+  openScene(1,product.section);
+  time=(product.begin+.125)/beats;render();
+  if(expanded())scrollToStep();
+  return
+ }
+ const m=window.location.hash.match(/^#(flow|lab)-(\d+)$/);
+ if(!m){openScene(1,0);return}
+ const section=Number(m[1]==='flow');
+ openScene(section,clamp(+m[2]-1,0,(section?flow:lab).length-1))
+}
+window.addEventListener('hashchange',loadScene);window.addEventListener('resize',resize);
+loadScene();
+</script>
+</body>
+</html>

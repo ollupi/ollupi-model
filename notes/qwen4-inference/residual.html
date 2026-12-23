@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四份相同的向量，什么时候变得不同？</title>
+<style>
+*{box-sizing:border-box}body{color:#202b39;background:radial-gradient(#ded8ca .85px,transparent 1px) 0 0/15px 15px,#fffbef;font:16px/1.65 system-ui;margin:0}main{width:min(94%,790px);margin:32px auto}h1{font-size:clamp(23px,4vw,34px);line-height:1.35;margin:10px 0}small{color:#45576e}section{background:#fffef9;border:2px solid;border-radius:16px;padding:clamp(10px,3vw,24px);box-shadow:4px 5px #202b39}button{font:inherit;font-weight:600;cursor:pointer;background:#fffef9;color:inherit;border:1.6px solid;border-radius:9px;padding:5px 12px}button[aria-pressed=true]{background:#9cd5ff}nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.row{display:grid;grid-template-columns:4fr 1fr 4fr 1fr 4fr;align-items:center;text-align:center;gap:4px;margin:12px 0;font-size:clamp(13px,2.3vw,17px)}.row>span{grid-column:span 1}b{font:600 1em/1.6 ui-monospace,monospace}.vec{display:flex;justify-content:center;gap:2px}.vec b{padding:5px 0;min-width:44%;background:#cce8ff;border:1.5px solid #202b39;border-radius:6px}.v1 b{background:#ffe099}.v2 b{background:#91e4c3}.label{color:#485970;font-size:.9em}.label span:nth-child(2){grid-column:3}.label span:last-child{grid-column:5}.note{background:#fff2c9;padding:11px;border-left:4px solid #e6ae41;margin:12px 0}.on{animation:up .42s both}@keyframes up{from{opacity:.25;transform:translateY(6px)}}.controls{display:flex;align-items:center;gap:10px;margin:22px 0 12px}input{flex:1;min-width:50px;accent-color:#126d59}#play{background:#ffc451}#branch{text-align:center;padding:8px;margin:16px 0 4px;background:#f0f3f4;border-radius:9px}footer{font-size:14px;margin-top:24px}a{color:#175280}@media(prefers-reduced-motion:reduce){.on{animation:none}}
+</style>
+<main>
+<small>QWEN4　/　残差流 · 教学演算</small>
+<h1>四份相同的向量，什么时候变得不同？</h1>
+<p>跟踪一个 token。把 2,048 维缩成 2 维，假设 GDN 产生了一个更新向量。切换系数，观察绿色方块。</p>
+<section>
+<nav><button id="different" aria-pressed="true">四个不同系数</button><button id="same" aria-pressed="false">全都乘 1</button></nav>
+<div id="branch"></div>
+<div class="row label"><span>原向量</span><span>本次增量</span><span>写回后</span></div>
+<div id="lanes"></div>
+<div class="controls"><button id="play">从头演示</button><input aria-label="从复制到写回" id="step" type="range" min="0" max="2" value="2"><output id="count"></output></div>
+<div class="note" aria-live="polite" id="explain"></div>
+<small>拖动滑块分步看。实际模型根据输入动态计算系数。数值和动画节奏均为示意，未运行模型。</small>
+</section>
+<footer><a href="../qwen4-inference.md">回到推理流程笔记</a>　·　两种情况都只计算一次 GDN。</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id),x=[2,4],delta=[4,-2];
+let same=false,timer;
+function cells(values,style){return '<div class="vec '+style+'">'+values.map(n=>'<b>'+n+'</b>').join('')+'</div>'}
+function draw(){
+ const step=Number(el('step').value);
+ el('count').textContent=['初始化','算出增量','写回'][step];
+ el('different').setAttribute('aria-pressed',String(!same));
+ el('same').setAttribute('aria-pressed',String(same));
+ el('branch').textContent=step?'GDN 只算一次，本例输出 Δ = [4, −2]':'同一个 Embedding  x = [2, 4]';
+ el('lanes').innerHTML=(same?[1,1,1,1]:[.25,.5,1,1.5]).map((w,i)=>{
+   const inc=delta.map(d=>d*w),result=x.map((n,j)=>n+inc[j]);
+   return '<div class="row"><div>流 '+(i+1)+cells(x,'')+'</div><span>＋</span><div>'+(step?w+' × Δ':'待计算')+cells(step?inc:['·','·'],'v1'+(step===1?' on':''))+'</div><span>＝</span><div>'+(step===2?'新状态':'待写回')+cells(step===2?result:['·','·'],'v2'+(step===2?' on':''))+'</div></div>';
+ }).join('');
+ el('explain').textContent=['四条流都从同一个向量出发。这一刻没有增加信息。','黄色是各条流将要加上的量。看第一个数，它等于 4 乘以该流的系数。',same?'四条流都变成 [6, 2]。如果以后每次也都加上一模一样的增量，它们将继续相同。':'第一条流只加了 [1, −0.5]，第四条流加了 [6, −3]。下一次混合可以读到不同的状态。'][step];
+}
+function stop(){clearInterval(timer);el('play').textContent='从头演示'}
+function toggle(v){stop();same=v;el('step').value=2;draw()}
+el('different').onclick=()=>toggle(false);el('same').onclick=()=>toggle(true);
+el('step').oninput=()=>{stop();draw()};
+el('play').onclick=()=>{stop();el('step').value=0;draw();timer=setInterval(()=>{el('step').stepUp();draw();if(el('step').value==='2')stop()},1600)};
+draw();
+</script>
+</html>

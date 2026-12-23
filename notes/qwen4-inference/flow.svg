@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1230" viewBox="0 0 600 1230" lang="zh-CN">
+<title>Qwen4 从输入到输出，放大第一层的残差写回</title>
+<desc>我喜欢人工智能经聊天模板、分词、查表后，每个位置初始化四条流。第一层先混合它们，GDN 算一次，四条流按不同系数加回更新量。后续经过 MoE 和其余层，预测下一个 token。</desc>
+<defs>
+  <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r=".9" fill="#dfdacb"/></pattern>
+  <marker id="tip" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 Q7 3 10 6 L1 11" fill="none" stroke="#233344" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <style>
+    text{font:600 23px "PingFang SC","Microsoft YaHei",sans-serif;fill:#203144;text-anchor:middle}
+    .sub{font-size:19px;font-weight:500;fill:#4e6172}
+    .n{font:600 21px Menlo,monospace}
+    .h{font-size:26px;font-weight:700}
+    .ink,.arrow{stroke:#233344;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+    .arrow{marker-end:url(#tip)}
+    .blue{fill:#bce3ff}.green{fill:#9be7c7}.gold{fill:#ffdb82}
+  </style>
+  <path id="card" d="M-52 -24 Q-60 -24 -60 -15 L-59 15 Q-59 23 -50 23 L50 24 Q60 24 60 14 L59 -15 Q59 -23 51 -23 Z" stroke="#233344" stroke-width="2.3" stroke-linejoin="round"/>
+  <g id="old"><use href="#card" class="blue"/><text y="7" class="n">[2, 4]</text></g>
+  <g id="down"><path class="arrow" d="M0 0q1 13 0 29"/></g>
+  <g id="split" class="arrow"><path d="M300 0 C300 27 84 0 84 42"/><path d="M300 0 C300 24 228 11 228 42"/><path d="M300 0 C300 24 372 11 372 42"/><path d="M300 0 C300 27 516 0 516 42"/></g>
+  <g id="join" class="ink"><path d="M84 0 C84 28 300 2 300 32 M228 0 C228 22 300 9 300 32 M372 0 C372 22 300 9 300 32 M516 0 C516 28 300 2 300 32"/><path class="arrow" d="M300 31v13"/></g>
+</defs>
+<rect width="600" height="1230" rx="17" fill="#fffbef"/>
+<rect width="600" height="1230" rx="17" fill="url(#dots)"/>
+<!-- One plain-text user message, thinking off. -->
+<g transform="rotate(-1 300 47)">
+  <path class="ink" style="fill:#fff" d="M191 16 Q166 16 167 39 L167 56 Q167 75 192 75 L213 75 L204 89 L232 75 L410 75 Q433 76 433 55 L433 36 Q433 15 408 16 Z"/>
+  <text class="h" x="300" y="55">我喜欢人工智能</text>
+</g>
+<use href="#down" x="300" y="80"/>
+<text x="300" y="140">聊天模板　＋　分词</text>
+<text class="sub" x="300" y="171">关闭思考 · 正文 2 个，整条输入 25 个 token</text>
+<g transform="translate(300 213)">
+ <text x="-211" y="5">…</text>
+ <use href="#card" x="-95" fill="#fff"/><text x="-95" y="8">我喜欢</text>
+ <use href="#card" x="75" class="gold"/><text x="75" y="8">人工智能</text>
+ <text x="205" y="5">…</text>
+</g>
+<path class="arrow" d="M375 241 C375 271 301 246 300 282"/>
+<text class="sub" x="438" y="278">ID 109015</text>
+<text x="300" y="314">查 Embedding 表</text>
+<g transform="translate(300 347)" stroke="#233344" stroke-width="1.9" fill="#9ed6ff">
+  <rect x="-121" y="-12" width="28" height="25" rx="4"/><rect x="-87" y="-12" width="28" height="25" rx="4"/>
+  <rect x="-53" y="-12" width="28" height="25" rx="4"/><rect x="-19" y="-12" width="28" height="25" rx="4"/>
+  <text x="34" y="5" stroke="none">…</text>
+  <rect x="59" y="-12" width="28" height="25" rx="4"/><rect x="93" y="-12" width="28" height="25" rx="4"/>
+</g>
+<text class="sub" x="300" y="391">跟踪「人工智能」的 2,048 维向量</text>
+<use href="#down" x="300" y="403"/>
+<!-- Only the residual example below uses illustrative values. -->
+<path d="M18 449 Q15 442 31 442 H569 Q585 442 584 459 L585 953 Q586 969 570 969 H33 Q15 970 16 952Z" fill="#fffef9" stroke="#a2a69e" stroke-dasharray="6 6" stroke-width="1.8"/>
+<text x="300" y="473" class="sub">第 1 层 · 用二维向量举例</text>
+<text x="300" y="512">把 [2, 4] 复制到四条残差流</text>
+<use href="#split" y="519"/>
+<use href="#old" x="84" y="591"/><use href="#old" x="228" y="591"/><use href="#old" x="372" y="591"/><use href="#old" x="516" y="591"/>
+<use href="#join" y="620"/>
+<text x="300" y="692">混合成一份输入</text>
+<path class="arrow" d="M300 700v21"/>
+<g transform="rotate(-.6 300 755)">
+<rect x="128" y="728" width="344" height="54" rx="13" fill="#ffdb82" stroke="#233344" stroke-width="2.4"/>
+<text x="300" y="763">GDN 算一次　Δ = [4, −2]</text>
+</g>
+<use href="#split" y="787"/>
+<g class="n">
+<text x="84" y="857">× 0.25</text><text x="228" y="857">× 0.5</text><text x="372" y="857">× 1</text><text x="516" y="857">× 1.5</text>
+</g>
+<g class="sub">
+<text x="84" y="887" class="sub">加回流 1</text><text x="228" y="887" class="sub">加回流 2</text><text x="372" y="887" class="sub">加回流 3</text><text x="516" y="887" class="sub">加回流 4</text>
+</g>
+<g transform="translate(0 927)">
+<use href="#card" x="84" class="green"/><use href="#card" x="228" class="green"/><use href="#card" x="372" class="green"/><use href="#card" x="516" class="green"/>
+<text x="84" y="7" class="n">[3, 3.5]</text><text x="228" y="7" class="n">[4, 3]</text><text x="372" y="7" class="n">[6, 2]</text><text x="516" y="7" class="n">[8, 1]</text>
+</g>
+<use href="#join" y="957"/>
+<text x="300" y="1034">再次混合 → MoE → 写回四条流</text>
+<use href="#down" x="300" y="1047"/>
+<text x="300" y="1107">整段序列继续经过第 2 至 40 层</text>
+<path class="arrow" d="M300 1121v36"/>
+<text x="426" y="1146" class="sub">取末位输出选词</text>
+<path d="M189 1202Q300 1195 408 1201" stroke="#91e4c3" stroke-width="15" stroke-linecap="round"/>
+<text x="300" y="1201" class="h">输出下一个 token</text>
+</svg>
