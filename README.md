@@ -9,9 +9,41 @@
 - 推理性能（吞吐、首 token 延迟、解码速度）
 - 内存 / 显存占用（量化、KV cache 管理、批处理策略）
 
-## 状态
+## Splash 本机调优
 
-2026-12-11：刚起步，还没有实现代码。
+[交互图](notes/2026-12-22-splash-m6/index.html)可以切换输入行数、专家格式和路由分布。[实验记录与复现步骤](notes/2026-12-22-splash-m6.md)说明如何把一次预填充中的专家投影从两次 GPU 调度合成一次。实验补丁只在独立构建中运行。
 
-- `notes/` 排查记录（本机跑 Qwen4 + Ollupi 调用的实测数据）
-- `scripts/probe.py` 按 Ollupi 的请求形状压本地 OpenAI 兼容服务，定位失败点
+## SGLang 比赛准备
+
+[Mac mini 单层 MoE 实测](notes/2026-12-22-moe.md)比较 5 种 Metal 执行方案，附路由样本、原始计时和 AMD 复测方法。运行 `python3 scripts/moe_metal.py notes/2026-12-22-moe/paired.csv` 可以直接查看结果。
+
+[从 Splash 源码到 W7900D 单卡实验](notes/2026-12-22-splash-sglang-amd.md)对照 Qwen4 的 MoE、残差融合、预填充调度和混合状态缓存。用 [sglang_audit.py](scripts/sglang_audit.py) 核对本地 SGLang 源码和模型配置，无需加载权重。
+
+## Qwen4 公共前缀实验
+
+用两批相同的合成询价比较提示词顺序。每次请求只换型号，比较把型号放在公共报价表之前和之后的首字延迟、复用量和答对题数。脚本只依赖 Python 3 标准库，不会启动或重配服务。
+
+在 Splash 1.9.0 的小样本中，单条消息内重排报价表没有命中缓存。用 `--system-catalog` 单独测试可信的静态系统消息时，两次均复用了 246 个输入 token 中的 224 个。[查看本机实测与 SGLang 复测方法](notes/2026-12-22-prefix.md)
+
+已有本机 Splash 服务时，在仓库根目录运行
+
+```bash
+python3 scripts/prefix_bench.py --reasoning-effort none --rows 8 --requests 2 --rounds 1 > /tmp/prefix.json
+python3 -m unittest discover -s scripts -v
+```
+
+换成 SGLang 时，先把环境变量 `SERVED_MODEL_NAME` 设为实际模型名。以下示例假定服务在本机 30000 端口，使用 [Qwen4 的聊天模板参数](https://huggingface.co/Qwen/Qwen4-35B-A3B#chat-completions-api)关闭思考。比赛镜像的参数支持情况仍需实测。
+
+```bash
+python3 scripts/prefix_bench.py --base-url http://127.0.0.1:30000/v1 \
+  --model "${SERVED_MODEL_NAME:?请先设置模型名}" --template-reasoning-effort off \
+  --requests 16 --concurrency 4 > /tmp/prefix-c4.json
+```
+
+脚本默认 96 行、串行，两轮顺序相反。上面的本机命令缩小到 8 行、一轮，每组 2 次正式请求。每组先单独预热一次，正式请求数由 `--requests` 指定，默认 5 次。进度写入标准错误，JSON 同时保留预热、逐条结果和汇总。正式请求有错误、截断或错价时退出码为 1。服务没有上报缓存用量时，摘要中的对应值为 `null`。
+
+## 其他实验
+
+- [本机 Splash 部署与复测](notes/2026-12-12-splash.md)
+- [Ollupi 调用失败排查](notes/2026-12-11-ollupi-local-model-failure.md)
+- [请求形状探针](scripts/probe.py)覆盖流式请求、工具和多轮并发。
