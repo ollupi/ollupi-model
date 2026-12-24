@@ -1,6 +1,6 @@
 # Ollupi AI
 
-在 macOS 上用 `ai` 启动本地模型、查看 Splash 的实时生成速度、管理内置 SSD 上的权重副本。命令行使用 Python 3.10+ 标准库和系统 Bash。安装包不含模型、推理引擎或个人配置。
+在 macOS 上用 `ai` 启停本地模型、查看 Splash 的实时生成速度、管理内置 SSD 上的权重副本。命令行使用 Python 3.10+ 标准库和系统 Bash。安装包不含模型、推理引擎或个人配置。
 
 ## 安装
 
@@ -48,6 +48,8 @@ ai qwen4 performance 64K       # v6，默认上下文为 128K
 ai qwen4 text                   # 普通版，纯文本
 ai status                       # 服务端口、实际打开的权重、缓存和吞吐
 ai status -w                    # 每秒刷新，Ctrl+C 只退出监控
+ai --dry-run stop               # 预览将关闭的服务、端口和 PID
+ai stop                         # 关闭 Qwen4，等同于 ai stop qwen4
 ai qwen3-asr                    # 本地语音服务
 ai qwen3-asr transcribe "录音.m4a"
 ai qwen4 dual                   # 同时启动聊天和语音服务
@@ -56,6 +58,14 @@ ai qwen4 dual                   # 同时启动聊天和语音服务
 聊天服务监听本机，默认端口 9931。可用 `PORT` 和 `ASR_PORT` 覆盖端口。监控使用 Splash 的 `/status`，实时速度按相邻采样的生成 token 增量除以实际间隔计算。服务重启或计数回退后重新采样。已有服务保持原来的权重路径。
 
 语音需要在 `runtime/omni/server`、`runtime/dual` 或 `runtime/asr` 下准备对应的本地可执行文件。图片和视频入口 `ai qwen-image`、`ai wan`、`ai fasth3` 分别使用已有的 Draw Things 或 FastH3 引擎、配置和权重。可在 [adapters](ollupi_ai/adapters/) 查看路径和启动参数。
+
+## 停止服务
+
+在另一个终端执行 `ai stop`，也可以在 `ai menu` 输入 `stop`。如果启动时指定了端口，停止时使用相同的设置，例如 `PORT=9941 ai stop`。已经停止的服务可以重复执行此命令。停止不会删除权重或清除 SSD 缓存。
+
+- 默认只停止聊天服务。独立启动的语音服务用 `ai stop asr` 或 `ai stop swift` 关闭。`dual` 退出时会一并关闭它自己启动的语音服务，保留之前已有的语音服务。
+- 命令检查监听进程的用户、启动参数和进程身份。无法确认目标或 Splash 仍在启动、尚未监听时会拒绝操作。
+- 命令只发送一次 SIGTERM，最多等待 30 秒，超时后不会强杀。正在生成的回复可能中断，建议等回复结束后再执行。
 
 ## 内置盘缓存
 
@@ -81,4 +91,4 @@ python3 -m unittest discover -s tests -v
 python3 -m pip wheel --no-deps . -w dist
 ```
 
-[cli.py](ollupi_ai/cli.py) 负责参数解析与菜单，[launch.py](ollupi_ai/launch.py) 组装进程和环境，[services.py](ollupi_ai/services.py) 判断服务与权重位置，[monitor.py](ollupi_ai/monitor.py) 采样性能，[cache.py](ollupi_ai/cache.py) 管理模型清单、锁、校验和淘汰。测试使用临时文件和模拟计数器，不需要加载模型。
+[cli.py](ollupi_ai/cli.py) 负责参数解析与菜单，[launch.py](ollupi_ai/launch.py) 组装进程和环境，[services.py](ollupi_ai/services.py) 判断服务与权重位置，[stop.py](ollupi_ai/stop.py) 校验并停止服务，[monitor.py](ollupi_ai/monitor.py) 采样性能，[cache.py](ollupi_ai/cache.py) 管理模型清单、锁、校验和淘汰。测试使用临时文件和模拟计数器，不需要加载模型。

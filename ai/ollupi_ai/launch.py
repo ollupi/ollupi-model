@@ -285,7 +285,12 @@ def launch(key, args, dry):
             return
     describe(key, args, selected, env)
     if chat or key in ("asr", "swift"):
-        print(f"本机接口  http://{HOST}:{port}/v1    按 Ctrl+C 停止")
+        stop_cmd = "ai stop" if chat else f"ai stop {key}"
+        default_port = "9931" if chat else "9933" if key == "asr" else "9932"
+        if port != default_port:
+            variable = "PORT" if chat else "ASR_PORT"
+            stop_cmd = f"{variable}={port} {stop_cmd}"
+        print(f"本机接口  http://{HOST}:{port}/v1    按 Ctrl+C 停止，或在另一终端运行 {stop_cmd}")
     if key == "performance":
         print("自动内存预算 · DFlash2 · NVFP4 KV · 无外挂 LoRA")
     if key == "lora-performance":

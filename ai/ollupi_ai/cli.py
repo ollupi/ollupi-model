@@ -45,6 +45,7 @@ def list_models():
     print("  dual         Qwen4 文本 128K + Qwen3-ASR   14G")
     print(q2_info())
     print("ai status  查看状态与性能    ai status --watch 或 -w  每秒刷新生成速度")
+    print("ai stop  停止聊天服务    ai stop --help  查看语音服务停止命令")
     print("ai cache  查看多模型缓存    ai cache help  用法    AI_SSD_CACHE=off 临时绕过")
     print("ai check  检查权重    Ctrl+C  退出监控或停止当前前台服务")
 
@@ -108,7 +109,7 @@ def menu():
         for key, desc in group.items():
             print(f"  {KEYS.index(key) + 1:2}  {key:<12} {desc}")
     print(q2_info())
-    print("  C  检查文件    S  刷新状态    0  退出    Ctrl+C  停止前台服务")
+    print("  C  检查文件    S  刷新状态    stop  停止聊天服务    0  退出    Ctrl+C  停止前台服务")
 
 
 def check_files():
@@ -135,7 +136,7 @@ def run(args):
     if (
         not args
         or args[0] in ("-h", "--help", "help", "list")
-        or (args[0] != "cache" and args[1:2] in (["--help"], ["-h"]))
+        or (args[0] not in ("cache", "stop") and args[1:2] in (["--help"], ["-h"]))
     ):
         list_models()
         return
@@ -160,13 +161,19 @@ def run(args):
             check_files()
             input("按回车返回菜单 ")
             continue
-        if value in KEYS:
+        if value == "stop":
+            args = ["stop"]
+        elif value in KEYS:
             args = [value]
         elif value in map(str, range(1, len(KEYS) + 1)):
             args = [KEYS[int(value) - 1]]
         else:
             print("请输入菜单中的编号或选项名。")
-    if args[0] == "cache":
+    if args[0] == "stop":
+        from .stop import stop
+
+        stop(args[1:], dry)
+    elif args[0] == "cache":
         ssd.command(CACHE, args[1:], dry)
     elif args == ["status"]:
         status()
