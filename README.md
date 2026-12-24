@@ -2,6 +2,10 @@
 
 本地运行大模型的优化实验仓库。
 
+## 本地模型命令行
+
+[Ollupi AI](ai/) 是一个可独立安装的 macOS 命令行项目。用 `ai qwen4 performance` 启动模型，`ai status -w` 查看实时生成速度，`ai cache` 管理内置 SSD 上的模型副本。[安装与配置](ai/README.md)
+
 ## 用途
 
 解决**本地运行大模型**时的优化问题，重点是：

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ollupi-ai"
+version = "0.1.0"
+description = "Local model launcher, SSD cache and Splash monitor for macOS"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+ai = "ollupi_ai.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ollupi_ai*"]
+
+[tool.setuptools.package-data]
+ollupi_ai = ["adapters/*.sh"]
+
+[tool.ruff]
+line-length = 100
