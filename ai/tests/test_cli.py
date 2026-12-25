@@ -51,6 +51,21 @@ class CliTests(unittest.TestCase):
         self.assertIn("AI_HOME", self.invoke("qwen4", code=1).stderr)
         self.assertFalse(self.root.exists())
 
+    def test_retired_adapter_modes(self):
+        self.assertNotIn("lora", self.invoke("list").stdout.lower())
+        self.assertNotIn("lora", settings.KEYS)
+        for args in (
+            ["qwen4-lora"],
+            ["qwen4-lora", "performance"],
+            ["qwen4-lora", "balanced"],
+            ["qwen4", "lora"],
+            ["lora"],
+            ["lora-performance"],
+            ["lora-balanced"],
+        ):
+            with self.subTest(args=args), self.assertRaisesRegex(ValueError, "ai list"):
+                cli.resolve(args)
+
     def test_aliases_and_validation(self):
         self.assertEqual(cli.resolve(["qwen4"]), ("vision", []))
         self.assertEqual(cli.resolve(["qwen4", "performance", "64K"]), ("performance", ["64K"]))

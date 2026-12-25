@@ -93,13 +93,11 @@ class StopTests(unittest.TestCase):
             stop.stop([])
         self.kill.assert_called_once_with(2345, signal.SIGTERM)
 
-    def test_legacy_llama(self):
-        with patch("shutil.which", return_value="/bin/llama-server"):
-            command = (
-                f"/bin/llama-server -m {stop.MAIN} --alias qwen4 --lora-scaled a "
-                f"--host {stop.HOST} --port {stop.CHAT}"
-            )
-            self.assertTrue(stop.matches_chat("2345", command))
+    def test_external_adapter_is_not_managed(self):
+        self.process.return_value = ("start", self.command + " --lora=/other/adapter.gguf")
+        with self.assertRaisesRegex(ValueError, "未识别"):
+            stop.stop([])
+        self.kill.assert_not_called()
 
     def test_dual_owns_speech(self):
         self.process.side_effect = [

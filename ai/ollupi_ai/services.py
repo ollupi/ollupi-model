@@ -13,8 +13,6 @@ from .settings import (
     CHAT_NAME,
     DRAFT,
     HOST,
-    LORA,
-    LORA_SPLASH,
     OMNI,
     SWIFT,
     V6,
@@ -145,7 +143,7 @@ def chat_weights(pid):
         print(
             f"实际读取  主分片 {'内置 SSD' if target.parent == entry.folder else '外置 SSD'} · PLE {where}"
         )
-        for extra in (VISION, DRAFT / "model.safetensors", LORA, LORA_SPLASH):
+        for extra in (VISION, DRAFT / "model.safetensors"):
             if extra in paths:
                 print(f"          {extra}")
         break

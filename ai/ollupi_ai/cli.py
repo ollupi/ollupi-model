@@ -30,10 +30,7 @@ def list_models():
     print("示例  ai qwen4 performance")
     print()
     print(f"  ai qwen4 [模式] [长度]         默认 vision · {CHAT_NAME}")
-    print(f"  ai qwen4 performance          {V6_NAME} · 正式版 Splash 1.9.1 · 无外挂 LoRA")
-    print(f"  ai qwen4-lora                 {CHAT_NAME} + Uncensored LoRA")
-    print("  ai qwen4-lora performance     实验版 Splash PR #1419 · LoRA 1.8 · 识图 · 自动预算")
-    print("  ai qwen4-lora balanced        同一实验版 · 识图 · 18G")
+    print(f"  ai qwen4 performance          {V6_NAME} · 正式版 Splash 1.9.1")
     print(f"  ai qwen3-asr [omni|swift]     {SPEECH_NAME}，默认 omni")
     print("  ai qwen3-asr transcribe 文件  本地音频转文字")
     for name, (_, title, _) in GENERATORS.items():
@@ -54,15 +51,9 @@ def resolve(args):
     model, *params = args
     if model == "qwen4":
         mode = params[0] if params else "vision"
-        if mode not in PROFILES and mode not in ("dual", "lora"):
+        if mode not in PROFILES and mode != "dual":
             raise ValueError("未知 Qwen4 模式。运行 ai list 查看可用模式。")
         return mode, params[1:]
-    if model == "qwen4-lora":
-        if not params:
-            return "lora", []
-        if params[0] in ("performance", "balanced"):
-            return "lora-" + params[0], params[1:]
-        raise ValueError("用法  ai qwen4-lora [performance|balanced] [上下文长度]")
     if model == "qwen3-asr":
         mode = params[0] if params else "omni"
         if mode not in ("omni", "swift", "transcribe"):
@@ -77,6 +68,8 @@ def resolve(args):
     if model in ("qwen4-q2", "qwen4-q2.litertlm"):
         raise ValueError(q2_info())
     # Keep the original single-word shortcuts working.
+    if model not in KEYS:
+        raise ValueError("未知选项，请用 ai list 查看可用命令。")
     return model, params
 
 

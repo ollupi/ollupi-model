@@ -24,9 +24,6 @@ V6_ENV = {
 }
 VISION = MODELS / "qwen4/mmproj-BF16.gguf"
 DRAFT = MODELS / "splash-dflash2"
-LORA = MODELS / "qwen4-uncensored/Qwen4-35B-A3B-Uncensored-LoRA.gguf"
-LORA_SPLASH = LORA.parent / "splash-pr1419/Qwen4-35B-A3B-Uncensored-alpha1.8.gguf"
-PR1419 = ROOT / "runtime/splash-1.9.1-pr1419/run"
 SPEECH = MODELS / "Qwen3-ASR-0.6B-6bit/model.safetensors"
 CACHE = cache.catalog(MODELS, MAIN, V6)
 # name -> display name, context, memory limit, vision, idle time
@@ -50,11 +47,8 @@ GROUPS = [
     (
         "Qwen4-35B-A3B  ·  Q4",
         {
-            **{
-                k: f"{title}   {ctx:>4}   {limit or '自动'}"
-                for k, (title, ctx, limit, _, _) in PROFILES.items()
-            },
-            "lora": "LoRA 1.8    llama.cpp     64K   纯文本",
+            k: f"{title}   {ctx:>4}   {limit or '自动'}"
+            for k, (title, ctx, limit, _, _) in PROFILES.items()
         },
     ),
     (

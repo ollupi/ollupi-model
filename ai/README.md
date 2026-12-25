@@ -38,7 +38,7 @@ $AI_HOME/
 └── runtime/splash-1.9.1-arm64-macos26/  Splash 发布包，含 python、install、engine
 ```
 
-普通版 Qwen4 使用 `models/qwen4/UD-Q4_K_XL/` 和 `runtime/splash-1.9.0-arm64-macos26/`，也可以用 `SPLASH_BIN` 指定普通版入口。旧版模式及 LoRA 快捷命令保留，需另备相应运行时与适配器。命令不会自动下载缺失的模型。
+普通版 Qwen4 使用 `models/qwen4/UD-Q4_K_XL/` 和 `runtime/splash-1.9.0-arm64-macos26/`，也可以用 `SPLASH_BIN` 指定普通版入口。命令不会自动下载缺失的模型。
 
 ## 日常使用
 

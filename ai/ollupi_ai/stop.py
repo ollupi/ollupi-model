@@ -1,14 +1,13 @@
 """Stop a recognized local service without signalling its process group."""
 
 import os
-import shutil
 import signal
 import subprocess
 import time
 from pathlib import Path
 
 from .services import check_port, loading_pid
-from .settings import ADAPTERS, CACHE, CHAT, HOST, MAIN, OMNI, ROOT, SPEECH_NAME, SWIFT
+from .settings import ADAPTERS, CHAT, HOST, OMNI, ROOT, SPEECH_NAME, SWIFT
 
 HELP = """ai stop                 关闭 Qwen4 聊天服务
 ai stop qwen4           同 ai stop，端口由 PORT 指定
@@ -36,22 +35,18 @@ def process(pid):
 
 def matches_chat(pid, command):
     # A lock file can outlive a server. Check who actually holds it.
-    if " -m server.server " in command:
-        prefix, _, args = command.partition(" -m server.server ")
-        runtime, sep, _ = prefix.partition("/python/bin/python3 ")
-        return (
-            bool(sep)
-            and Path(runtime).parent == ROOT / "runtime"
-            and Path(runtime).name.startswith("splash-")
-            and f" --model local/qwen4 --binary {runtime}/engine/splash --port {CHAT} " in args
-            and "--served-model-name=qwen4" in args.split()
-            and loading_pid() == pid
-        )
-    binary = shutil.which("llama-server") or "/opt/homebrew/bin/llama-server"
-    return any(
-        command.startswith(f"{binary} -m {model} --alias qwen4 --lora-scaled ")
-        and command.endswith(f" --host {HOST} --port {CHAT}")
-        for model in (MAIN, CACHE["qwen4"].target(True))
+    prefix, marker, args = command.partition(" -m server.server ")
+    if not marker:
+        return False
+    runtime, sep, _ = prefix.partition("/python/bin/python3 ")
+    return (
+        bool(sep)
+        and Path(runtime).parent == ROOT / "runtime"
+        and Path(runtime).name.startswith("splash-")
+        and f" --model local/qwen4 --binary {runtime}/engine/splash --port {CHAT} " in args
+        and "--served-model-name=qwen4" in args.split()
+        and not any(flag.startswith("--lora") for flag in args.split())
+        and loading_pid() == pid
     )
 
 
