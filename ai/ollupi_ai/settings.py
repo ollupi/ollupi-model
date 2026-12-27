@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from . import cache, layout
+from . import cache, layout, learning
 
 ROOT = layout.model_home()
 ADAPTERS = Path(__file__).resolve().parent / "adapters"
@@ -32,12 +32,15 @@ V6_VERSION = next(
     V6_VERSIONS[0],
 )
 V6_RUNTIME = V6_HOME / f"runtime/splash-{V6_VERSION}-arm64-macos26"
+V6_LEARNING = learning.active(V6_VERSION, V6_AUTO)
+V6_ENGINE = learning.RUNTIME if V6_LEARNING else V6_RUNTIME
 V6_ENV = {
     "SPLASH_DATA_DIR": str(V6_HOME / f"cache/splash-{V6_VERSION}-atomic-v6"),
     "HF_HUB_OFFLINE": "1",
     "PYTHONDONTWRITEBYTECODE": "1",
     "PYTHONNOUSERSITE": "1",
-    "PYTHONPATH": str(V6_RUNTIME),
+    "PYTHONPATH": str(V6_ENGINE),
+    **({"SPLASH_LEARNING_DIR": str(learning.DIRECTORY)} if V6_LEARNING else {}),
 }
 VISION = MODELS / "qwen4/mmproj-BF16.gguf"
 DRAFT = MODELS / "splash-dflash2"

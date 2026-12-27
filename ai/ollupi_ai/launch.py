@@ -34,7 +34,7 @@ from .settings import (
     V6_LOCAL,
     V6_MODES,
     V6_NAME,
-    V6_RUNTIME,
+    V6_ENGINE,
     VISION,
     chat_extras,
     prepare_v6,
@@ -116,7 +116,7 @@ def chat_command(key, args):
     if key in ("vision", "text", "low"):
         return ["/bin/bash", ADAPTERS / "qwen4.sh", key, ctx]
     if v6:
-        engine = splash_engine(V6_RUNTIME, pending=V6_AUTO and not V6_RUNTIME.exists())
+        engine = splash_engine(V6_ENGINE, pending=V6_AUTO and not V6_ENGINE.exists())
     else:
         engine = standard_engine()
     cmd = [
@@ -212,7 +212,7 @@ def launch(key, args, dry):
         require(ROOT / "bin/draw-things-cli")
         cmd = ["/bin/bash", ADAPTERS / "create.sh", key, *args]
     cmd = list(map(str, cmd))
-    pending = key in V6_MODES and V6_AUTO and not V6_RUNTIME.exists()
+    pending = key in V6_MODES and V6_AUTO and not V6_ENGINE.exists()
     if not pending and not os.access(cmd[0], os.X_OK):
         raise ValueError(f"找不到可执行入口  {cmd[0]}")
     if dry:
@@ -265,12 +265,16 @@ def launch(key, args, dry):
         print(f"本机接口  http://{HOST}:{port}/v1    按 Ctrl+C 停止，或在另一终端运行 {stop_cmd}")
     if key in V6_MODES:
         print(f"Metal 上限 {PROFILES[key][2]} · DFlash2 · NVFP4 KV")
+        if "SPLASH_LEARNING_DIR" in V6_ENV:
+            path = Path(V6_ENV["SPLASH_LEARNING_DIR"])
+            path.mkdir(mode=0o700, parents=True, exist_ok=True)
+            print(f"投机解码学习  {path}")
         if V6_LOCAL:
             V6_KV.mkdir(mode=0o700, parents=True, exist_ok=True)
             print(f"KV / 历史状态  {V6_KV} · 上限 {V6_DISK_GIB} GiB")
     sys.stdout.flush()
     if key in V6_MODES:
-        os.chdir(V6_RUNTIME)
+        os.chdir(V6_ENGINE)
         inherited = {
             k: os.environ[k]
             for k in ("HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "PATH")

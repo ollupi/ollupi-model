@@ -1,0 +1,475 @@
+diff --git a/Makefile b/Makefile
+index 0c395d4c..65d7f927 100644
+--- a/Makefile
++++ b/Makefile
+@@ -317,6 +317,7 @@ ENGINE_CPP_SOURCES := \
+ 	runtime/model/SlotRecycler.cpp \
+ 	runtime/model/ExpertStore.cpp \
+ 	runtime/model/StepCosts.cpp \
++	runtime/model/RouterLearning.cpp \
+ 	runtime/model/VerifyBudget.cpp \
+ 	runtime/model/LookupProposals.cpp \
+ 	runtime/model/Qwen3_6Moe.cpp \
+diff --git a/dev/native.mk b/dev/native.mk
+index 54826806..d192bfd0 100644
+--- a/dev/native.mk
++++ b/dev/native.mk
+@@ -12,7 +12,7 @@ CONTROL_PLANE_TESTS := kv-slot-format moe-formats ane-ffn-breaker engine-memory-
+ 	elastic-kv-pool protocol native-engine-loop native-fd-transport ane-ffn-calibration
+ # The CPU tests, in the order they run: engine-sim, the slowest, last.
+ CPU_TESTS := vision-preparation attention-sweep backend-benchmark decode-profile teacher-logits \
+-	expert-chunk-layout expert-routing verify-budget lookup-proposals thinking legacy-weight-cache \
++	expert-chunk-layout expert-routing verify-budget lookup-proposals router-learning thinking legacy-weight-cache \
+ 	video-frames safetensors-checkpoint model-configuration family-values weight-source gguf-file gguf-reference \
+ 	gguf-planner linear-plan operator-workspace ane-ffn-startup execution-plans kernel-selection \
+ 	model-execution-plans draft-vocabulary command-limits kv-page-cache draft-context-plan weight-residency \
+@@ -187,6 +187,7 @@ $T/engine-sim: dev/tests/engine/ProtocolPeer.cpp dev/tests/engine/TimingProfile.
+ $T/weight-source: dev/tests/engine/weight_source_test.cpp
+ $T/verify-budget: dev/tests/engine/verify_budget_test.cpp
+ $T/lookup-proposals: dev/tests/engine/lookup_proposals_test.cpp
++$T/router-learning: dev/tests/engine/router_learning_test.cpp
+ $T/thinking: dev/tests/engine/thinking_test.cpp
+ $T/expert-chunk-layout: dev/tests/engine/expert_chunk_layout_test.cpp
+ $T/expert-routing: dev/tests/engine/expert_routing_test.cpp
+diff --git a/dev/tests/engine/router_learning_test.cpp b/dev/tests/engine/router_learning_test.cpp
+new file mode 100644
+index 00000000..90c2942e
+--- /dev/null
++++ b/dev/tests/engine/router_learning_test.cpp
+@@ -0,0 +1,78 @@
++#include "model/RouterLearning.hpp"
++#include <cassert>
++#include <cstdlib>
++#include <filesystem>
++#include <unistd.h>
++#include <fstream>
++#include <iostream>
++
++using namespace splash::model;
++namespace fs = std::filesystem;
++
++int main() {
++  char pattern[] = "/tmp/ollupi-router-XXXXXX";
++  const char *root = mkdtemp(pattern);
++  assert(root);
++  setenv("SPLASH_LEARNING_DIR", root, 1);
++  const std::string key(64, 'a');
++  auto file = fs::path(root) / (key + ".router");
++  VerifyBudget baseline;
++  LookupAcceptance history;
++  auto add = [](VerifyBudget &b, LookupAcceptance &h, uint32_t step) {
++    std::array<VerifyBudget::Lane, 1> lane{};
++    lane[0].samples = step % 2;
++    for (uint32_t i = 0; i < 9; ++i)
++      lane[0].labels.push_back({i % 7, float((step + i) % 10) / 3, (step + i) % 4 != 1, 1});
++    b.observe(lane);
++    std::array agreements{LookupAgreement::Top, LookupAgreement::Absent};
++    h.observe(step % 2, 5, agreements, step % 3);
++  };
++  {
++    RouterLearning session(baseline, history, key);
++    for (uint32_t i = 0; i < 959; ++i) {
++      add(baseline, history, i);
++      session.observed();
++      if (i == 255) assert(fs::exists(file));
++    }
++    VerifyBudget competing;
++    LookupAcceptance copies;
++    RouterLearning other(competing, copies, key);
++    assert(competing.labels(false).empty());
++    other.observed();
++  }
++  assert(fs::file_size(file) < 128 * 1024);
++  {
++    VerifyBudget resumed;
++    LookupAcceptance restored;
++    RouterLearning session(resumed, restored, key);
++    for (uint32_t i = 959; i < 962; ++i) {
++      for (const bool sample : {false, true}) {
++        assert(resumed.labels(sample).size() == VerifyBudget::kLabels);
++        assert(resumed.labels(sample) == baseline.labels(sample));
++        assert(resumed.acceptance(sample) == baseline.acceptance(sample));
++        assert(restored.chances(sample, 5, 7) == history.chances(sample, 5, 7));
++      }
++      add(baseline, history, i);
++      add(resumed, restored, i);
++      session.observed();
++    }
++  }
++  {
++    VerifyBudget fresh;
++    LookupAcceptance h;
++    RouterLearning other(fresh, h, std::string(64, 'b'));
++    assert(fresh.labels(false).empty());
++  }
++  std::ofstream(file, std::ios::binary) << "truncated";
++  {
++    VerifyBudget fresh;
++    LookupAcceptance h;
++    RouterLearning session(fresh, h, key);
++    assert(fresh.labels(false).empty());
++    add(fresh, h, 0);
++    session.observed();
++  }
++  assert(fs::file_size(file) > 4096);
++  fs::remove_all(root);
++  std::cout << "router checkpoint tests passed\n";
++}
+diff --git a/runtime/model/LookupProposals.hpp b/runtime/model/LookupProposals.hpp
+index 9d5ac226..d4ba16d0 100644
+--- a/runtime/model/LookupProposals.hpp
++++ b/runtime/model/LookupProposals.hpp
+@@ -74,6 +74,7 @@ enum class LookupAgreement : uint8_t {
+ // The probability that the target accepts a lookup token whose parent it accepted: a fitted table,
+ // then decayed counts of the engine's own cycles, greedy and sampled lanes' apart.
+ class LookupAcceptance final {
++  friend class RouterLearning;
+ public:
+   // Lengths 3, 4-7, 8-15, 16-31, 32-63 and 64; depths 0, 1, 2-3, 4-7, 8-15 and 16 or more.
+   static constexpr uint32_t kLengthBuckets = 6;
+diff --git a/runtime/model/RouterLearning.cpp b/runtime/model/RouterLearning.cpp
+new file mode 100644
+index 00000000..f5615f73
+--- /dev/null
++++ b/runtime/model/RouterLearning.cpp
+@@ -0,0 +1,212 @@
++#include "model/RouterLearning.hpp"
++#include "StderrLine.hpp"
++
++#include <CommonCrypto/CommonDigest.h>
++#include <array>
++#include <cmath>
++#include <cstdlib>
++#include <cstring>
++#include <fcntl.h>
++#include <stdexcept>
++#include <string>
++#include <sys/file.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++namespace splash::model {
++namespace {
++constexpr std::string_view kMagic = "SPLRT001";
++constexpr uint32_t kInterval = VerifyBudget::kRefitCycles * 4;
++constexpr size_t kLimit = 128 * 1024;
++static_assert(VerifyBudget::kPositions == 7);
++static_assert(LookupAcceptance::kLengthBuckets == 6 && LookupAcceptance::kDepthBuckets == 6 &&
++              LookupAcceptance::kAgreements == 4);
++
++struct Descriptor {
++  int fd;
++  ~Descriptor() { if (fd >= 0) ::close(fd); }
++};
++
++void check(bool ok) {
++  if (!ok)
++    throw std::runtime_error("invalid or incomplete router checkpoint");
++}
++
++std::string digest(std::string_view data) {
++  std::array<unsigned char, CC_SHA256_DIGEST_LENGTH> bytes{};
++  CC_SHA256(data.data(), static_cast<CC_LONG>(data.size()), bytes.data());
++  return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
++}
++
++// Version 1 is little-endian on Apple Silicon. Encode fields, never native struct padding.
++template <typename T> void put(std::string &out, T value) {
++  out.append(reinterpret_cast<const char *>(&value), sizeof(value));
++}
++
++struct Reader {
++  std::string_view data;
++
++  std::string_view take(size_t n) {
++    check(n <= data.size());
++    const auto result = data.substr(0, n);
++    data.remove_prefix(n);
++    return result;
++  }
++
++  template <typename T> T get() {
++    T value;
++    std::memcpy(&value, take(sizeof(T)).data(), sizeof(T));
++    return value;
++  }
++};
++} // namespace
++
++RouterLearning::RouterLearning(VerifyBudget &budget, LookupAcceptance &lookup,
++                               std::string_view fingerprint) noexcept
++    : budget_(budget), lookup_(lookup) {
++  const char *root = std::getenv("SPLASH_LEARNING_DIR");
++  if (!root || !*root)
++    return;
++  try {
++    check(fingerprint.size() == 64 && fingerprint.find_first_not_of("0123456789abcdef") == fingerprint.npos);
++    file_ = std::filesystem::path(root) / (std::string(fingerprint) + ".router");
++    check(file_.is_absolute());
++    lock_ = ::open((file_.string() + ".lock").c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
++    if (lock_ < 0 || ::flock(lock_, LOCK_EX | LOCK_NB) != 0) {
++      if (lock_ >= 0)
++        ::close(lock_);
++      lock_ = -1;
++      logLine("Router checkpoint unavailable or busy; learning in memory only");
++      return;
++    }
++    if (std::filesystem::exists(file_)) {
++      restore();
++      logLine("Router restored ", budget_.cycles_, " cycles, labels ", budget_.labels_[0].size(), "/",
++              budget_.labels_[1].size(), ", resume ", resumes_);
++    }
++  } catch (...) {
++    logLine("Router checkpoint rejected; using initial calibration");
++  }
++}
++
++RouterLearning::~RouterLearning() {
++  flush();
++  if (lock_ >= 0)
++    ::close(lock_);
++}
++
++void RouterLearning::observed() noexcept {
++  if (lock_ >= 0 && ++dirty_ >= kInterval)
++    flush();
++}
++
++void RouterLearning::flush() noexcept {
++  if (lock_ < 0 || !dirty_)
++    return;
++  dirty_ = 0;
++  try {
++    save();
++  } catch (...) {
++    logLine("Router checkpoint write failed; inference continues");
++  }
++}
++
++void RouterLearning::save() {
++  std::string out(kMagic);
++  out.reserve(90000);
++  put(out, budget_.cycles_);
++  put(out, resumes_);
++  for (const auto &labels : budget_.labels_)
++    put(out, static_cast<uint32_t>(labels.size()));
++  out += file_.stem().string();
++  for (bool samples : {false, true}) {
++    const auto &a = budget_.acceptance_[samples];
++    put(out, a.slope);
++    for (float v : a.intercepts)
++      put(out, v);
++    for (const auto &label : budget_.labels(samples)) {
++      put(out, static_cast<uint8_t>(label.position));
++      put(out, static_cast<uint8_t>(label.accepted));
++      put(out, label.feature);
++      put(out, label.cap);
++    }
++    for (const auto &depths : lookup_.counts_[samples])
++      for (const auto &agreements : depths)
++        for (const auto &cell : agreements) {
++          put(out, cell.accepted);
++          put(out, cell.labels);
++        }
++  }
++  out += digest(out);
++  check(out.size() <= kLimit);
++  std::string name = file_.string() + ".tmp.XXXXXX";
++  Descriptor f{::mkstemp(name.data())};
++  check(f.fd >= 0);
++  try {
++    std::string_view remaining(out);
++    while (!remaining.empty()) {
++      const ssize_t n = ::write(f.fd, remaining.data(), remaining.size());
++      check(n > 0);
++      remaining.remove_prefix(static_cast<size_t>(n));
++    }
++    check(::fsync(f.fd) == 0 && ::rename(name.c_str(), file_.c_str()) == 0);
++  } catch (...) {
++    ::unlink(name.c_str());
++    throw;
++  }
++}
++
++void RouterLearning::restore() {
++  Descriptor f{::open(file_.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)};
++  struct stat info{};
++  check(f.fd >= 0 && ::fstat(f.fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == ::getuid() &&
++        info.st_size >= CC_SHA256_DIGEST_LENGTH && info.st_size <= static_cast<off_t>(kLimit));
++  std::string contents(static_cast<size_t>(info.st_size), '\0');
++  size_t offset = 0;
++  while (offset < contents.size()) {
++    const ssize_t n = ::read(f.fd, contents.data() + offset, contents.size() - offset);
++    check(n > 0);
++    offset += static_cast<size_t>(n);
++  }
++  Reader r{std::string_view(contents).substr(0, contents.size() - CC_SHA256_DIGEST_LENGTH)};
++  check(digest(r.data) == std::string_view(contents).substr(r.data.size()));
++  check(r.take(kMagic.size()) == kMagic);
++  VerifyBudget budget;
++  LookupAcceptance lookup;
++  budget.cycles_ = r.get<uint64_t>();
++  const auto resumes = r.get<uint64_t>();
++  const std::array sizes{r.get<uint32_t>(), r.get<uint32_t>()};
++  check(r.take(64) == file_.stem().string());
++  for (bool samples : {false, true}) {
++    auto &a = budget.acceptance_[samples];
++    a.slope = r.get<float>();
++    check(std::abs(a.slope) < 100);
++    for (auto &v : a.intercepts) {
++      v = r.get<float>();
++      check(std::abs(v) < 100);
++    }
++    check(sizes[samples] <= VerifyBudget::kLabels);
++    auto &labels = budget.labels_[samples];
++    labels.reserve(sizes[samples]);
++    for (uint32_t i = 0; i < sizes[samples]; ++i) {
++      const auto pos = r.get<uint8_t>(), accepted = r.get<uint8_t>();
++      const float feature = r.get<float>(), cap = r.get<float>();
++      check(pos < VerifyBudget::kPositions && accepted <= 1 && std::abs(feature) < 14 && cap >= 0 && cap <= 1);
++      labels.push_back({pos, feature, accepted != 0, cap});
++    }
++    for (auto &depths : lookup.counts_[samples])
++      for (auto &agreements : depths)
++        for (auto &cell : agreements) {
++          cell.accepted = r.get<double>();
++          cell.labels = r.get<double>();
++          check(cell.accepted >= 0 && cell.accepted <= cell.labels && cell.labels < 1e6);
++        }
++  }
++  check(r.data.empty());
++  // Labels were serialized oldest first, so both ring cursors start at zero.
++  budget_ = std::move(budget);
++  lookup_ = std::move(lookup);
++  resumes_ = resumes + 1;
++}
++
++} // namespace splash::model
+diff --git a/runtime/model/RouterLearning.hpp b/runtime/model/RouterLearning.hpp
+new file mode 100644
+index 00000000..c6a1ce7f
+--- /dev/null
++++ b/runtime/model/RouterLearning.hpp
+@@ -0,0 +1,34 @@
++#pragma once
++
++#include "model/LookupProposals.hpp"
++#include "model/VerifyBudget.hpp"
++
++#include <cstdint>
++#include <filesystem>
++#include <string_view>
++
++namespace splash::model {
++
++// Owned by the decode runtime. Only the execution thread mutates its predictors.
++class RouterLearning final {
++public:
++  RouterLearning(VerifyBudget &budget, LookupAcceptance &lookup, std::string_view fingerprint) noexcept;
++  ~RouterLearning();
++  RouterLearning(const RouterLearning &) = delete;
++  RouterLearning &operator=(const RouterLearning &) = delete;
++
++  void observed() noexcept;
++  void flush() noexcept;
++
++private:
++  void restore();
++  void save();
++  VerifyBudget &budget_;
++  LookupAcceptance &lookup_;
++  std::filesystem::path file_;
++  int lock_ = -1;
++  uint64_t resumes_ = 0;
++  uint32_t dirty_ = 0;
++};
++
++} // namespace splash::model
+diff --git a/runtime/model/Runtime.cpp b/runtime/model/Runtime.cpp
+index d9b8010f..9b872b17 100644
+--- a/runtime/model/Runtime.cpp
++++ b/runtime/model/Runtime.cpp
+@@ -9,6 +9,7 @@
+ #include "model/KvBlockCache.hpp"
+ #include "model/KvHistoryStream.hpp"
+ #include "model/LookupProposals.hpp"
++#include "model/RouterLearning.hpp"
+ #include "model/ModelPools.hpp"
+ #include "model/QwenState.hpp"
+ #include "model/QwenTarget.hpp"
+@@ -56,6 +57,10 @@
+ 
+ namespace splash::model {
+ namespace {
++// The warmups' request ids start here, far above the server's, which numbers its requests from 1. Each warmup ends its
++// lanes, so all share the ids.
++constexpr uint64_t kWarmupId = std::numeric_limits<uint64_t>::max() - ExecutionLimits::maximumBatchWidth;
++
+ 
+ using metal::BufferStorage;
+ using metal::CommandGraph;
+@@ -517,6 +522,7 @@ struct Runtime::Impl {
+   uint32_t mostStepRows = 0;
+   // How often lookup chains are accepted, taught by every unconstrained request under --verify-rows auto.
+   LookupAcceptance lookupAcceptance;
++  std::optional<RouterLearning> learning;
+   ops::AneFfn *aneFfn;
+   // The readers of spilled K/V; null when the target's K/V does not spill.
+   KvBlockCache *blockCache;
+@@ -739,6 +745,7 @@ struct Runtime::Impl {
+     if (geometry.target.joinsExperts()) prefillClasses.push_back(geometry.target.expertRows);
+     if (value.verifyRows == VerifyRows::Auto) {
+       verifyBudget.emplace();
++      learning.emplace(*verifyBudget, lookupAcceptance, model.manifestFingerprintSha256);
+       if (model.expertStore()) {
+         costLine.emplace(geometry.target.lanes, pricedClasses);
+       } else {
+@@ -2912,6 +2919,7 @@ struct Runtime::Impl {
+         lookupAcceptance.observe(samplingEnabled(entry), entry.lookupLength, outcome.verified, outcome.accepted);
+     }
+     verifyBudget->observe(observed);
++    learning->observed();
+   }
+ 
+   // A cycle's results once its command completed. `planned` is its plan's start where its time is a sample of the
+@@ -2954,7 +2962,9 @@ struct Runtime::Impl {
+     for (uint32_t lane = 0; lane < items.size(); ++lane)
+       commits = commits && lanes[lane].failure.empty() && lanes[lane].request->unreadableBlocks.empty();
+     const auto learning = AwakeClock::now();
+-    if (verifyBudget && commits && !forcedStep)
++    // Composite restore also decodes one unforced synthetic token at startup.
++    if (verifyBudget && commits && !forcedStep &&
++        std::ranges::none_of(items, [](const auto &item) { return item.requestId >= kWarmupId; }))
+       learnAcceptance(lanes.first(items.size()));
+     const AwakeClock::duration learned = AwakeClock::now() - learning;
+ 
+@@ -3982,15 +3992,13 @@ void Runtime::end(uint64_t requestId) {
+   if (found->second.resident)
+     impl_->releaseLane(found->second);
+   impl_->requests.erase(found);
++  if (impl_->requests.empty() && impl_->learning)
++    impl_->learning->flush();
+   impl_->releaseLeftStaging();
+ }
+ 
+ namespace {
+ 
+-// The warmups' request ids start here, far above the server's, which numbers its requests from 1. Each warmup ends its
+-// lanes, so all share the ids.
+-constexpr uint64_t kWarmupId = std::numeric_limits<uint64_t>::max() - ExecutionLimits::maximumBatchWidth;
+-
+ void requireLanesSucceeded(std::span<const ModelStepResult> results) {
+   for (const ModelStepResult &result : results)
+     if (!result.failure.empty())
+diff --git a/runtime/model/VerifyBudget.hpp b/runtime/model/VerifyBudget.hpp
+index be6592b6..7cfb7ce6 100644
+--- a/runtime/model/VerifyBudget.hpp
++++ b/runtime/model/VerifyBudget.hpp
+@@ -13,6 +13,7 @@
+ namespace splash::model {
+ 
+ class VerifyBudget final {
++  friend class RouterLearning;
+ public:
+   static constexpr uint32_t kPositions = SPLASH_DRAFT_PROPOSAL_TOKENS;
+   static constexpr uint32_t kLanes = SPLASH_MAXIMUM_BATCH_WIDTH;

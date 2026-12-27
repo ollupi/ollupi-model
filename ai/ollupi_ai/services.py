@@ -22,7 +22,7 @@ from .settings import (
     V6_LOCAL,
     V6_MODES,
     V6_NAME,
-    V6_RUNTIME,
+    V6_ENGINE,
     chat_extras,
 )
 
@@ -54,7 +54,7 @@ def running_performance(pid, port, ctx, key):
     if bundle.parent != Path(V6_ENV["SPLASH_DATA_DIR"]) / "models/.resolved":
         return False
     flags = set(line.split())
-    if f" --binary {V6_RUNTIME / 'engine/splash'} " not in line:
+    if f" --binary {V6_ENGINE / 'engine/splash'} " not in line:
         return False
     required = {
         "--kv-format=nvfp4",

@@ -6,6 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import learning
 from .services import check_port, loading_pid
 from .settings import ADAPTERS, CHAT, HOST, OMNI, ROOT, SPEECH_NAME, SWIFT, V6_RUNTIME
 
@@ -41,7 +42,7 @@ def matches_chat(pid, command):
     runtime, sep, _ = prefix.partition("/python/bin/python3 ")
     return (
         bool(sep)
-        and (Path(runtime).parent == ROOT / "runtime" or Path(runtime) == V6_RUNTIME)
+        and (Path(runtime).parent == ROOT / "runtime" or Path(runtime) in (V6_RUNTIME, learning.RUNTIME))
         and Path(runtime).name.startswith("splash-")
         and f" --model local/qwen4 --binary {runtime}/engine/splash --port {CHAT} " in args
         and "--served-model-name=qwen4" in args.split()

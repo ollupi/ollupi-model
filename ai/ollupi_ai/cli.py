@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from . import cache as ssd
-from . import layout
+from . import layout, learning
 from .launch import launch
 from .services import check_port, status
 from .settings import (
@@ -21,6 +21,7 @@ from .settings import (
     PROFILES,
     ROOT,
     SPEECH_NAME,
+    V6_AUTO,
     V6_LOCAL,
     V6_MODES,
     V6_NAME,
@@ -52,6 +53,7 @@ def list_models():
     print(q2_info())
     print("ai status  查看状态与性能    ai status --watch 或 -w  每秒刷新生成速度")
     print("ai stop  停止聊天服务    ai stop --help  查看语音服务停止命令")
+    print("ai learning [on|off]  查看或切换投机解码学习持久化")
     print("ai cache  查看多模型缓存    ai cache help  用法")
     if V6_LOCAL:
         print("v6 各档共用自动缓存。切换档位前用 ai stop 停止旧服务。")
@@ -155,6 +157,8 @@ def run(args):
         except PackageNotFoundError:
             print("ollupi-ai (source)")
         return
+    if args[0] == "learning":
+        return learning.command(args[1:], dry, V6_VERSION, V6_AUTO)
     if args[0] in ("install", "download"):
         from . import download
 
