@@ -18,7 +18,7 @@ class CliTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.home = Path(directory.name)
+        self.home = Path(directory.name).resolve()
         self.root = self.home / "model volume"
         self.env = {
             **os.environ,
@@ -31,8 +31,14 @@ class CliTests(unittest.TestCase):
         self.env.pop("AI_PERFORMANCE_HOME", None)
 
     def invoke(self, *args, code=0):
+        # The fake model files are a few bytes. Exercise the CLI even on
+        # machines below the production reserve. test_cache covers low space.
+        entry = (
+            "import runpy; from ollupi_ai import cache; cache.RESERVE = 0; "
+            "runpy.run_module('ollupi_ai', run_name='__main__', alter_sys=True)"
+        )
         p = subprocess.run(
-            [sys.executable, "-B", "-m", "ollupi_ai", *args],
+            [sys.executable, "-B", "-c", entry, *args],
             cwd=Path(__file__).resolve().parents[1],
             env=self.env,
             capture_output=True,

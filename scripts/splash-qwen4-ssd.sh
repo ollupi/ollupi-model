@@ -1,13 +1,13 @@
 #!/bin/bash
-# 独立启动入口，保留现有 Ollupi 模型名和原启动脚本。
+# 复现双分片 UD-Q4_K_XL 实验。日常使用见 ai/README.md。
 set -euo pipefail
 umask 077
 usage() {
-  echo "用法  $0 [vision|text|low] [上下文长度]"
+  echo "用法  SSD_VOLUME=/Volumes/外置盘 $0 [vision|text|low] [上下文长度]"
   echo "vision   18 GiB Metal 预算，128K，支持图片（默认）"
   echo "text     16 GiB Metal 预算，128K，纯文本"
   echo "low      14 GiB Metal 预算，64K，纯文本"
-  echo "可用 PORT、SPLASH_BIN、SSD_VOLUME、IDLE_RELEASE 覆盖默认值。"
+  echo "SSD_VOLUME 指定可写挂载点。可用 PORT、SPLASH_BIN、IDLE_RELEASE 覆盖默认值。"
 }
 mode=${1:-vision}
 vision=(--language-only)
@@ -24,16 +24,20 @@ if (( $# > 2 )) || ! [[ $ctx =~ ^[1-9][0-9]*[KkMm]?$ && $port =~ ^[1-9][0-9]{0,4
   usage >&2
   exit 2
 fi
+volume=${SSD_VOLUME:-}
+if [[ -z "$volume" ]]; then
+  usage >&2
+  exit 2
+fi
 if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null; then
   echo "端口 $port 已占用，未改动正在运行的服务。" >&2
   exit 1
 fi
-volume=${SSD_VOLUME:-/Volumes/yiming}
 if [[ ! -d "$volume" || ! -w "$volume" || "$(stat -f %d "$volume")" == "$(stat -f %d "$volume/..")" ]]; then
   echo "找不到可写挂载点 ${volume}，未回退到系统盘。" >&2
   exit 1
 fi
-splash=${SPLASH_BIN:-/Volumes/yiming/AI-Models/bin/splash-1.9}
+splash=${SPLASH_BIN:-"$volume/AI-Models/bin/splash-1.9"}
 model="$HOME/models/qwen4/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
 draft="$HOME/models/splash-dflash2"
 [[ -x "$splash" ]] || { echo "找不到 Splash 入口 $splash" >&2; exit 1; }

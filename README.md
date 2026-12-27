@@ -27,6 +27,10 @@ ai qwen4 stable
 
 在另一个终端用 `ai status -w` 查看生成速度，`ai cache` 查看磁盘缓存，`ai stop` 停止服务。如果新终端找不到 `ai`，将上面的 `export PATH` 一行加入 `~/.zshrc`。更多选项见 [安装与配置](ai/README.md)。
 
+## 实验与补丁
+
+日常运行使用 [ai](ai/README.md)。`scripts/splash-qwen4*.sh` 用于复现早期双分片模型的实验，依赖本机模型文件。外置盘实验需要显式指定 [SSD 挂载点](notes/2026-12-20-qwen4-ssd.md)。各版本的补丁基线和对应提交见[实验索引](patches/README.md)。
+
 ## 用途
 
 解决**本地运行大模型**时的优化问题，重点是：
