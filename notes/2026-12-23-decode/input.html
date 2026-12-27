@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四个线程如何共用一行 X？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6ef;color:#17383c;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:630px;margin:auto;padding:22px 13px 40px}
+small,footer{font-size:14px;color:#496568}h1{margin:2px 0 6px;font-size:clamp(23px,5vw,30px)}p{margin:5px 0 12px}
+section{border:1px solid #d5dfdb;background:white;padding:clamp(12px,3vw,20px);border-radius:16px;margin:12px 0}
+nav,.line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.line{justify-content:space-between}
+button{font:inherit;cursor:pointer;background:white;border:1px solid #b9cdca;color:#15504a;border-radius:8px;padding:6px 11px}
+button[aria-pressed=true],#play{background:#145951;color:white;border-color:#145951}button:disabled{opacity:.4;cursor:default}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center}
+#X{max-width:300px;margin:6px auto 9px}
+#X b,#W b{padding:3px;border-radius:5px;font-weight:600;background:#eff1f6;color:#536276;transition:background .18s}
+#X b.on,.tag{background:#5b61b9;color:white}#W b{background:#f7f4eb;color:#766a4f}#W b.on{background:#ffc357;color:#422d00}
+#access{background:#f4f4ff;color:#41488a;text-align:center;border-radius:8px;padding:6px;font-size:15px}
+#fan{width:100%;height:30px;display:block;color:#6767ac}#lanes{font-size:14px}
+.tag{font-size:14px;padding:3px;border-radius:5px}#W{margin:5px 0}
+#math{font-size:clamp(13px,2.5vw,17px);line-height:1.75}
+#math div{background:#f2f5f3;border-radius:6px;white-space:nowrap;padding-top:3px}
+#math b{display:block;background:#ddf2e8;color:#0a675a;font-size:20px;border-radius:5px;margin-top:4px}
+#desc{min-height:3.1em;margin:10px 0 4px}input{width:100%;accent-color:#145951}a{color:#126356}
+#math .a{color:#4846b2;font-weight:bold}#math .b{color:#985000;font-weight:bold}
+#copy{font-size:14px;border:1px dashed #716acc;border-radius:6px;padding:5px;text-align:center;margin-bottom:6px;color:#4b4999}
+@media(max-width:420px){button{font-size:14px;padding:6px 8px}.four{gap:3px}#lanes,.tag,#access{font-size:13px}section{padding:10px}}
+</style>
+<main>
+<small>Splash　/　单行 Gate　/　输入复用</small>
+<h1>四个线程如何共用一行 X？</h1>
+<p>看紫色输入和金色权重。每一步，四个线程同时用同一个输入值，分别乘上自己那一列的权重。</p>
+<nav><button id="direct">Splash 单行路径</button><button id="shared">显式共享 · 教学对照</button></nav>
+<section>
+<div class="line"><b>输入 X</b><small>一行，四个数</small></div>
+<div id="X" class="four"></div>
+<div id="copy" hidden>各线程搬一个数 → 组内同步 → 共享数组 [2, 3, 4, 5]</div>
+<div id="access"></div>
+<svg id="fan" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true">
+<path d="M200 0V10H50V25 M150 25V10H350V25 M250 10V25" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<path d="M45 22h10l-5 7z M145 22h10l-5 7z M245 22h10l-5 7z M345 22h10l-5 7z" fill="currentColor"/>
+</svg>
+<div id="lanes" class="four"></div>
+<div class="line" style="margin-top:11px"><b>权重 W</b><small>每个线程负责一列</small></div>
+<div id="W" class="four"></div>
+<div class="line"><b>各线程自己的累计值</b><small>旧值 + 输入 × 权重</small></div>
+<div id="math" class="four"></div>
+<p id="desc" aria-live="polite"></p>
+<input type="range" min="1" max="4" value="1" id="k" aria-label="选择第几个输入">
+<div class="line"><small id="pos"></small><nav><button id="prev">上一步</button><button id="play">播放</button><button id="next">下一步</button></nav></div>
+</section>
+<p id="note"></p>
+<footer>图中的分支表示数据依赖。实际每个 SIMD 组有 32 个线程，按段读 X。图中每次展开一个标量，不代表硬件执行一次广播或一次 DRAM 读取。<br>
+<a href="https://github.com/incoai/splash/blob/4cf7fa469d84fec365f71334d30b16d7f924397b/runtime/metal/kernels/common/gguf_column_tile.h#L53-L66">查看 Metal 源码</a>　·　<a href="reuse.html">回看两行如何复用一组权重</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),X=[2,3,4,5],W=Array.from({length:16},(_,i)=>i+1);
+let shared=false,k=0,timer;
+function draw(){
+ $('direct').setAttribute('aria-pressed',!shared);$('shared').setAttribute('aria-pressed',shared);
+ $('copy').hidden=!shared;
+ $('X').innerHTML=X.map((x,i)=>'<b class="'+(i===k?'on':'')+'">'+x+'</b>').join('');
+ $('access').textContent='四个线程都读 '+(shared?'共享数组 tile':'输入缓冲区 X')+'['+k+'] = '+X[k];
+ $('lanes').innerHTML=X.map((_,j)=>'<div>线程 '+j+'<div class="tag">收到 '+X[k]+'</div></div>').join('');
+ $('W').innerHTML=W.map((v,i)=>'<b class="'+(Math.floor(i/4)===k?'on':'')+'">'+v+'</b>').join('');
+ const results=[];
+ $('math').innerHTML=X.map((_,j)=>{
+   let s=0;for(let i=0;i<k;i++)s+=X[i]*W[4*i+j];
+   const w=W[4*k+j],v=s+X[k]*w;results.push(v);
+   return '<div>'+s+' + <span class="a">'+X[k]+'</span>×<span class="b">'+w+'</span><b>'+v+'</b></div>'
+ }).join('');
+ $('desc').textContent=k===3?'完成。Y = ['+results.join(', ')+']。四个输出各自由一个线程算出，线程之间不用合并部分和。':
+ '第 '+(k+1)+' 步，共用输入 '+X[k]+'。四个线程分别用权重 '+W.slice(4*k,4*k+4).join('、')+'。绿色数字留在各自线程里，供下一步累加。';
+ $('pos').textContent='第 '+(k+1)+' / 4 步';$('k').value=k+1;$('prev').disabled=!k;$('next').disabled=k===3;
+ $('play').textContent=timer?'暂停':k===3?'重播':'播放';
+ $('note').textContent=shared?'教学对照：四个线程先各搬一个 X 元素到线程组共享内存，等整组写完后再共同使用。多了写入、同步和读回，共享并不保证更快。':'Splash 的这条路径让线程直接读相同地址。硬件可以利用缓存或合并访问。线程各自保留一份运算结果，无需互相读取寄存器。';
+}
+function stop(){clearInterval(timer);timer=null}
+function go(i){stop();k=i;draw()}
+$('k').oninput=()=>go(+$('k').value-1);
+$('next').onclick=()=>go(k+1);$('prev').onclick=()=>go(k-1);
+$('direct').onclick=()=>{shared=false;go(k)};$('shared').onclick=()=>{shared=true;go(k)};
+$('play').onclick=()=>{
+ if(timer)stop();else{
+  if(k===3)k=0;
+  timer=setInterval(()=>{k++;if(k===3)stop();draw()},1900)
+ }
+ draw()
+};draw()
+</script>
+</html>

@@ -1,0 +1,109 @@
+diff --git a/runtime/metal/abi/QuantTables.h b/runtime/metal/abi/QuantTables.h
+index b027fe02..85c5f463 100644
+--- a/runtime/metal/abi/QuantTables.h
++++ b/runtime/metal/abi/QuantTables.h
+@@ -17,6 +17,43 @@
+ // bytes 0..3: llama.cpp's kvalues_iq4nl and iq3s_grid, whose MIT notice is in
+ // THIRD_PARTY_NOTICES.
+ QUANT_CONSTANT int8_t kIQ4NLValues[16] = {-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113};
++#ifdef __METAL_VERSION__
++constant constexpr half2 kIQ4NLPairs[256] = {
++    half2(-127.0h, -127.0h), half2(-104.0h, -127.0h), half2(-83.0h, -127.0h), half2(-65.0h, -127.0h), half2(-49.0h, -127.0h), half2(-35.0h, -127.0h), half2(-22.0h, -127.0h), half2(-10.0h, -127.0h),
++    half2(1.0h, -127.0h), half2(13.0h, -127.0h), half2(25.0h, -127.0h), half2(38.0h, -127.0h), half2(53.0h, -127.0h), half2(69.0h, -127.0h), half2(89.0h, -127.0h), half2(113.0h, -127.0h),
++    half2(-127.0h, -104.0h), half2(-104.0h, -104.0h), half2(-83.0h, -104.0h), half2(-65.0h, -104.0h), half2(-49.0h, -104.0h), half2(-35.0h, -104.0h), half2(-22.0h, -104.0h), half2(-10.0h, -104.0h),
++    half2(1.0h, -104.0h), half2(13.0h, -104.0h), half2(25.0h, -104.0h), half2(38.0h, -104.0h), half2(53.0h, -104.0h), half2(69.0h, -104.0h), half2(89.0h, -104.0h), half2(113.0h, -104.0h),
++    half2(-127.0h, -83.0h), half2(-104.0h, -83.0h), half2(-83.0h, -83.0h), half2(-65.0h, -83.0h), half2(-49.0h, -83.0h), half2(-35.0h, -83.0h), half2(-22.0h, -83.0h), half2(-10.0h, -83.0h),
++    half2(1.0h, -83.0h), half2(13.0h, -83.0h), half2(25.0h, -83.0h), half2(38.0h, -83.0h), half2(53.0h, -83.0h), half2(69.0h, -83.0h), half2(89.0h, -83.0h), half2(113.0h, -83.0h),
++    half2(-127.0h, -65.0h), half2(-104.0h, -65.0h), half2(-83.0h, -65.0h), half2(-65.0h, -65.0h), half2(-49.0h, -65.0h), half2(-35.0h, -65.0h), half2(-22.0h, -65.0h), half2(-10.0h, -65.0h),
++    half2(1.0h, -65.0h), half2(13.0h, -65.0h), half2(25.0h, -65.0h), half2(38.0h, -65.0h), half2(53.0h, -65.0h), half2(69.0h, -65.0h), half2(89.0h, -65.0h), half2(113.0h, -65.0h),
++    half2(-127.0h, -49.0h), half2(-104.0h, -49.0h), half2(-83.0h, -49.0h), half2(-65.0h, -49.0h), half2(-49.0h, -49.0h), half2(-35.0h, -49.0h), half2(-22.0h, -49.0h), half2(-10.0h, -49.0h),
++    half2(1.0h, -49.0h), half2(13.0h, -49.0h), half2(25.0h, -49.0h), half2(38.0h, -49.0h), half2(53.0h, -49.0h), half2(69.0h, -49.0h), half2(89.0h, -49.0h), half2(113.0h, -49.0h),
++    half2(-127.0h, -35.0h), half2(-104.0h, -35.0h), half2(-83.0h, -35.0h), half2(-65.0h, -35.0h), half2(-49.0h, -35.0h), half2(-35.0h, -35.0h), half2(-22.0h, -35.0h), half2(-10.0h, -35.0h),
++    half2(1.0h, -35.0h), half2(13.0h, -35.0h), half2(25.0h, -35.0h), half2(38.0h, -35.0h), half2(53.0h, -35.0h), half2(69.0h, -35.0h), half2(89.0h, -35.0h), half2(113.0h, -35.0h),
++    half2(-127.0h, -22.0h), half2(-104.0h, -22.0h), half2(-83.0h, -22.0h), half2(-65.0h, -22.0h), half2(-49.0h, -22.0h), half2(-35.0h, -22.0h), half2(-22.0h, -22.0h), half2(-10.0h, -22.0h),
++    half2(1.0h, -22.0h), half2(13.0h, -22.0h), half2(25.0h, -22.0h), half2(38.0h, -22.0h), half2(53.0h, -22.0h), half2(69.0h, -22.0h), half2(89.0h, -22.0h), half2(113.0h, -22.0h),
++    half2(-127.0h, -10.0h), half2(-104.0h, -10.0h), half2(-83.0h, -10.0h), half2(-65.0h, -10.0h), half2(-49.0h, -10.0h), half2(-35.0h, -10.0h), half2(-22.0h, -10.0h), half2(-10.0h, -10.0h),
++    half2(1.0h, -10.0h), half2(13.0h, -10.0h), half2(25.0h, -10.0h), half2(38.0h, -10.0h), half2(53.0h, -10.0h), half2(69.0h, -10.0h), half2(89.0h, -10.0h), half2(113.0h, -10.0h),
++    half2(-127.0h, 1.0h), half2(-104.0h, 1.0h), half2(-83.0h, 1.0h), half2(-65.0h, 1.0h), half2(-49.0h, 1.0h), half2(-35.0h, 1.0h), half2(-22.0h, 1.0h), half2(-10.0h, 1.0h),
++    half2(1.0h, 1.0h), half2(13.0h, 1.0h), half2(25.0h, 1.0h), half2(38.0h, 1.0h), half2(53.0h, 1.0h), half2(69.0h, 1.0h), half2(89.0h, 1.0h), half2(113.0h, 1.0h),
++    half2(-127.0h, 13.0h), half2(-104.0h, 13.0h), half2(-83.0h, 13.0h), half2(-65.0h, 13.0h), half2(-49.0h, 13.0h), half2(-35.0h, 13.0h), half2(-22.0h, 13.0h), half2(-10.0h, 13.0h),
++    half2(1.0h, 13.0h), half2(13.0h, 13.0h), half2(25.0h, 13.0h), half2(38.0h, 13.0h), half2(53.0h, 13.0h), half2(69.0h, 13.0h), half2(89.0h, 13.0h), half2(113.0h, 13.0h),
++    half2(-127.0h, 25.0h), half2(-104.0h, 25.0h), half2(-83.0h, 25.0h), half2(-65.0h, 25.0h), half2(-49.0h, 25.0h), half2(-35.0h, 25.0h), half2(-22.0h, 25.0h), half2(-10.0h, 25.0h),
++    half2(1.0h, 25.0h), half2(13.0h, 25.0h), half2(25.0h, 25.0h), half2(38.0h, 25.0h), half2(53.0h, 25.0h), half2(69.0h, 25.0h), half2(89.0h, 25.0h), half2(113.0h, 25.0h),
++    half2(-127.0h, 38.0h), half2(-104.0h, 38.0h), half2(-83.0h, 38.0h), half2(-65.0h, 38.0h), half2(-49.0h, 38.0h), half2(-35.0h, 38.0h), half2(-22.0h, 38.0h), half2(-10.0h, 38.0h),
++    half2(1.0h, 38.0h), half2(13.0h, 38.0h), half2(25.0h, 38.0h), half2(38.0h, 38.0h), half2(53.0h, 38.0h), half2(69.0h, 38.0h), half2(89.0h, 38.0h), half2(113.0h, 38.0h),
++    half2(-127.0h, 53.0h), half2(-104.0h, 53.0h), half2(-83.0h, 53.0h), half2(-65.0h, 53.0h), half2(-49.0h, 53.0h), half2(-35.0h, 53.0h), half2(-22.0h, 53.0h), half2(-10.0h, 53.0h),
++    half2(1.0h, 53.0h), half2(13.0h, 53.0h), half2(25.0h, 53.0h), half2(38.0h, 53.0h), half2(53.0h, 53.0h), half2(69.0h, 53.0h), half2(89.0h, 53.0h), half2(113.0h, 53.0h),
++    half2(-127.0h, 69.0h), half2(-104.0h, 69.0h), half2(-83.0h, 69.0h), half2(-65.0h, 69.0h), half2(-49.0h, 69.0h), half2(-35.0h, 69.0h), half2(-22.0h, 69.0h), half2(-10.0h, 69.0h),
++    half2(1.0h, 69.0h), half2(13.0h, 69.0h), half2(25.0h, 69.0h), half2(38.0h, 69.0h), half2(53.0h, 69.0h), half2(69.0h, 69.0h), half2(89.0h, 69.0h), half2(113.0h, 69.0h),
++    half2(-127.0h, 89.0h), half2(-104.0h, 89.0h), half2(-83.0h, 89.0h), half2(-65.0h, 89.0h), half2(-49.0h, 89.0h), half2(-35.0h, 89.0h), half2(-22.0h, 89.0h), half2(-10.0h, 89.0h),
++    half2(1.0h, 89.0h), half2(13.0h, 89.0h), half2(25.0h, 89.0h), half2(38.0h, 89.0h), half2(53.0h, 89.0h), half2(69.0h, 89.0h), half2(89.0h, 89.0h), half2(113.0h, 89.0h),
++    half2(-127.0h, 113.0h), half2(-104.0h, 113.0h), half2(-83.0h, 113.0h), half2(-65.0h, 113.0h), half2(-49.0h, 113.0h), half2(-35.0h, 113.0h), half2(-22.0h, 113.0h), half2(-10.0h, 113.0h),
++    half2(1.0h, 113.0h), half2(13.0h, 113.0h), half2(25.0h, 113.0h), half2(38.0h, 113.0h), half2(53.0h, 113.0h), half2(69.0h, 113.0h), half2(89.0h, 113.0h), half2(113.0h, 113.0h)
++};
++#endif
++
+ QUANT_CONSTANT uint32_t kIQ3SGrid[512] = {
+     0x01010101, 0x01010103, 0x01010105, 0x0101010b, 0x0101010f, 0x01010301, 0x01010303, 0x01010305,
+     0x01010309, 0x0101030d, 0x01010501, 0x01010503, 0x0101050b, 0x01010707, 0x01010901, 0x01010905,
+diff --git a/runtime/metal/kernels/common/gguf_staged.h b/runtime/metal/kernels/common/gguf_staged.h
+index 9de32be6..b6584057 100644
+--- a/runtime/metal/kernels/common/gguf_staged.h
++++ b/runtime/metal/kernels/common/gguf_staged.h
+@@ -48,8 +48,13 @@ inline void dequant_chunk(typename F::Chunk q, QuantCoef k, threadgroup half2 *t
+   } else if constexpr (F::Kind == QuantCodebook) {   // value * s in Scale, then to half, as the reference rounds it
+     typedef typename F::Scale S;
+     const uchar4 b = as_type<uchar4>(F::indices(q));
+-    lo = half4(half2(vec<S, 2>(tl[b.x]) * S(k.s.x)), half2(vec<S, 2>(tl[b.y]) * S(k.s.x)));
+-    hi = half4(half2(vec<S, 2>(tl[b.z]) * S(k.s.y)), half2(vec<S, 2>(tl[b.w]) * S(k.s.y)));
++    if constexpr (F::Id == GGUF_FMT_IQ4XS) {
++      lo = half4(half2(vec<S, 2>(kIQ4NLPairs[b.x]) * S(k.s.x)), half2(vec<S, 2>(kIQ4NLPairs[b.y]) * S(k.s.x)));
++      hi = half4(half2(vec<S, 2>(kIQ4NLPairs[b.z]) * S(k.s.y)), half2(vec<S, 2>(kIQ4NLPairs[b.w]) * S(k.s.y)));
++    } else {
++      lo = half4(half2(vec<S, 2>(tl[b.x]) * S(k.s.x)), half2(vec<S, 2>(tl[b.y]) * S(k.s.x)));
++      hi = half4(half2(vec<S, 2>(tl[b.z]) * S(k.s.y)), half2(vec<S, 2>(tl[b.w]) * S(k.s.y)));
++    }
+   } else if constexpr (F::Kind == QuantInt8) {
+     typedef typename F::Scale S;
+     const uint2 v = F::values(q);
+diff --git a/runtime/metal/kernels/common/quant_formats.h b/runtime/metal/kernels/common/quant_formats.h
+index 2eeef606..7c273f62 100644
+--- a/runtime/metal/kernels/common/quant_formats.h
++++ b/runtime/metal/kernels/common/quant_formats.h
+@@ -81,14 +81,16 @@ constant constexpr uint kQuantPairTableEntries = 256;
+ // threadgroup that fills several tables before one barrier.
+ template <class F, class T>
+ inline bool quant_pair_entries(threadgroup T *table, uint thread_index, uint threads) {
+-  if constexpr (F::Kind == QuantCodebook)
++  if constexpr (F::Kind == QuantCodebook && F::Id != GGUF_FMT_IQ4XS) {
+     for (uint i = thread_index; i < kQuantPairTableEntries; i += threads)
+       table[i] = T(float2(F::value(i & 15), F::value(i >> 4)));
+-  return F::Kind == QuantCodebook;
++    return true;
++  }
++  return false;
+ }
+ template <class F, class T>
+ inline void quant_pair_table(threadgroup T *table, uint thread_index, uint threads) {
+-  if constexpr (F::Kind == QuantCodebook) {
++  if constexpr (F::Kind == QuantCodebook && F::Id != GGUF_FMT_IQ4XS) {
+     quant_pair_entries<F>(table, thread_index, threads);
+     threadgroup_barrier(mem_flags::mem_threadgroup);
+   }
+diff --git a/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal b/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal
+index 826e2043..7503c978 100644
+--- a/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal
++++ b/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal
+@@ -92,7 +92,11 @@ inline bfloat2 operand(typename F::Chunk ch, uint f, threadgroup const bfloat2 *
+   } else if constexpr (F::Kind == QuantLinear) {
+     return as_type<bfloat2>(F::codes(ch)[f] + S::Operand * 0x00010001u);   // Operand in both halves
+   } else if constexpr (F::Kind == QuantCodebook) {
+-    return lut[(F::indices(ch) >> (8 * f)) & 0xFFu];
++    const uint idx = (F::indices(ch) >> (8 * f)) & 0xFFu;
++    if constexpr (F::Id == GGUF_FMT_IQ4XS)
++      return bfloat2(float2(kIQ4NLPairs[idx]));
++    else
++      return lut[idx];
+   } else if constexpr (F::Kind == QuantInt8) {
+     const uint2 v = F::values(ch);
+     return bfloat2(float2(as_type<char2>(ushort((f < 2 ? v.x : v.y) >> (16 * (f & 1))))));

@@ -1,0 +1,131 @@
+--- a/bin/ai
++++ b/bin/ai
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env python3
+ """One local, foreground launcher for the models on yiming."""
+ import http.client
++import ai_ssd_cache as ssd
+ import json
+ import os
+ from pathlib import Path
+@@ -92,6 +93,7 @@
+     print("  dual         Qwen4 文本 128K + Qwen3-ASR   14G")
+     print(q2_info())
+     print("ai status  查看状态与性能    ai status --watch 或 -w  每秒刷新生成速度")
++    print("ai cache [status|warm|clear]  管理 performance 内置缓存，AI_SSD_CACHE=off 可临时绕过")
+     print("ai check  检查权重    Ctrl+C  退出监控或停止当前前台服务")
+ 
+ def resolve(args):
+@@ -123,7 +125,7 @@
+     # Keep the original single-word shortcuts working.
+     return model,params
+ 
+-def describe(key,args):
++def describe(key,args,selected=None):
+     if key.startswith("lora-"):
+         print(f"模型  {CHAT_NAME} · 实验版 Splash 1.9.1 + PR #1419")
+         print(f"权重  {MAIN}  （共 2 个分片）")
+@@ -132,6 +134,8 @@
+         print(f"视觉  {VISION}\n适配器  {LORA_SPLASH}  （强度 1.8）")
+     if key in PROFILES or key in ("lora","dual"):
+         name, target = (V6_NAME, V6) if key=="performance" else (CHAT_NAME, MAIN)
++        if selected is not None:
++            target = selected
+         print(f"模型  {name}")
+         print(f"权重  {target}  （共 2 个分片）")
+         if key=="lora":
+@@ -178,8 +182,13 @@
+         return False
+     conn = http.client.HTTPConnection(HOST,int(port),timeout=2)
+     try:
+-        for path, source in [(bundle/"target"/V6.name, V6),
+-                             (bundle/"draft/model.safetensors", DRAFT/"model.safetensors"),
++        options = [V6]
++        if ssd.location(V6):
++            options.append(ssd.local(V6))
++        if not any(all((bundle/"target"/part.name).samefile(part) for part in ssd.shards(first))
++                   for first in options):
++            return False
++        for path, source in [(bundle/"draft/model.safetensors", DRAFT/"model.safetensors"),
+                              (bundle/"vision/mmproj.gguf", VISION)]:
+             if not path.samefile(source):
+                 return False
+@@ -232,10 +241,15 @@
+     files = subprocess.run(["/usr/sbin/lsof","-nP","-p",procs,"-Fn"],
+                            capture_output=True,text=True).stdout.splitlines()
+     paths = {Path(row[1:]) for row in files if row.startswith("n/")}
+-    if V6 in paths or MAIN in paths:
+-        name, target = (V6_NAME, V6) if V6 in paths else (CHAT_NAME, MAIN)
++    if V6 in paths or ssd.local(V6) in paths or MAIN in paths:
++        target = next(p for p in (ssd.local(V6), V6, MAIN) if p in paths)
++        name = CHAT_NAME if target == MAIN else V6_NAME
+         print(f"聊天权重  {name}")
+         print(f"          {target}")
++        if name == V6_NAME:
++            ple = ssd.shards(V6)[1]
++            where = "内置 SSD" if ssd.local(ple) in paths else "外置 SSD" if ple in paths else "未检测到"
++            print(f"实际读取  主分片 {'内置 SSD' if ssd.local(V6) in paths else '外置 SSD'} · PLE {where}")
+         for extra in (VISION, DRAFT/"model.safetensors", LORA, LORA_SPLASH):
+             if extra in paths:
+                 print(f"          {extra}")
+@@ -256,6 +270,8 @@
+         print(f"{title} {port} {state}",end="   ")
+     print()
+     chat_weights(chat_pid)
++    if performance:
++        ssd.status(V6)
+     if performance and listener:
+         from ai_monitor import monitor
+         monitor(HOST, CHAT, check_port)
+@@ -352,7 +368,10 @@
+         raise ValueError(f"找不到可执行入口  {cmd[0]}")
+     env = V6_ENV if key=="performance" else {}
+     if dry:
+-        describe(key,args)
++        selected = ssd.select(V6, True) if key=="performance" else None
++        if selected:
++            cmd[cmd.index("--model-dir")+1] = str(selected)
++        describe(key,args,selected)
+         print(shlex.join([f"{k}={v}" for k,v in env.items()] + cmd))
+         return
+     if chat or key in MEDIA or key in ("asr","swift"):
+@@ -363,13 +382,19 @@
+                 ctx = args[0] if args else PROFILES[key][1]
+                 if running_performance(pid,port,ctx):
+                     print(f"已在运行  {V6_NAME} · {ctx} · PID {pid}")
++                    chat_weights(pid)
+                     print(f"本机接口  http://{HOST}:{port}/v1    模型名  qwen4")
+                     return
+                 raise ValueError(f"端口 {port} 已被 PID {pid} 占用，未确认是相同配置的就绪服务。请用 ai status 查看。")
+             raise ValueError(f"端口 {port} 已被 PID {pid} 占用。请先在原窗口按 Ctrl+C 停止服务。")
+         if (chat or key in MEDIA) and loading_pid():
+             raise ValueError(f"Splash 正在启动或释放资源，请稍后重试。")
+-    describe(key,args)
++    selected = ssd.select(V6, False) if key=="performance" else None
++    if selected:
++        cmd[cmd.index("--model-dir")+1] = str(selected)
++        if selected != V6:
++            print(f"内置缓存  {'PLE' if selected.is_symlink() else '全部主模型分片'} · 保持外置盘连接")
++    describe(key,args,selected)
+     if chat or key in ("asr","swift"):
+         print(f"本机接口  http://{HOST}:{port}/v1    按 Ctrl+C 停止")
+     if key=="performance":
+@@ -412,7 +437,17 @@
+             args=[KEYS[int(value)-1]]
+         else:
+             print("请输入菜单中的编号或选项名。")
+-    if args==["status"]:
++    if args[0] == "cache":
++        if len(args)>2 or args[1:] not in ([], ["status"], ["warm"], ["clear"]):
++            raise ValueError("用法  ai cache [status|warm|clear]")
++        if dry:
++            print("预览，不写盘  ai", *args)
++        elif args[1:]==["clear"]:
++            ssd.clear(V6)
++        elif args[1:]==["warm"]:
++            ssd.prepare(V6, ssd.mode())
++        ssd.status(V6)
++    elif args==["status"]:
+         status()
+     elif args in (["status","--watch"],["status","-w"]):
+         from ai_monitor import monitor

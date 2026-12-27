@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>等了多久？忙了多久？ · Splash 第二课</title>
+<style>
+*{box-sizing:border-box}body{--ink:#202b39;--sky:#9cd5ff;--mint:#91e4c3;--gold:#ffc451;--orange:#ff875a;margin:0;color:var(--ink);background:radial-gradient(#ddd7c8 .8px, transparent .9px) 0 0/15px 15px,#fffbef;font:16px/1.68 -apple-system,"PingFang SC",sans-serif}
+main{width:min(910px,94%);margin:30px auto 60px}header,.line,.buttons{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header{border-bottom:2px solid;padding-bottom:10px;font-size:13px;letter-spacing:1px}
+h1{font-size:clamp(28px,5vw,43px);margin:21px 0 4px;line-height:1.25}h2{font-size:clamp(20px,3vw,26px);margin:4px 0 10px}p{margin:8px 0 13px}section{padding:clamp(14px,3vw,27px);margin:24px 0;border:2px solid;border-radius:17px 13px 20px 15px;background:#fffef8;box-shadow:4px 5px 0 var(--ink)}
+.tag,button{font:inherit;font-size:14px;border:1.8px solid var(--ink);font-weight:650;border-radius:9px;color:var(--ink);background:#fffef8;padding:6px 12px}button{cursor:pointer;box-shadow:2px 2px var(--ink)}button:hover{background:#ffecad}button:active{transform:translate(2px,2px);box-shadow:none}.play{background:var(--gold)}.buttons{justify-content:flex-start;margin:12px 0}.tag{display:inline-block;transform:rotate(-1.5deg);padding:2px 9px}.num,output{font-family:ui-monospace,monospace;font-weight:bold;font-variant-numeric:tabular-nums}.sub,small,footer{font-size:14px;color:#495974}mark{background:linear-gradient(transparent 63%,#ffe397 0);color:inherit}
+.track{position:relative;display:flex;border:2px solid;height:64px;border-radius:10px;margin:33px 0 30px;font-weight:bold;text-align:center;line-height:1.35;background:var(--mint)}.track>div{display:grid;place-content:center}.first{width:70.7423%;border-right:2px solid;background:var(--sky);border-radius:8px 0 0 8px}.next{flex:1}.needle{position:absolute;top:-8px;bottom:-9px;width:3px;background:#c23918;left:0}.needle:before{content:"";position:absolute;border:7px solid transparent;border-top:10px solid #c23918;left:-5.5px;top:-5px}
+.tick{position:absolute;top:calc(100% + 4px);font-weight:500;font-size:13px;white-space:nowrap}.pulse{position:absolute;top:-10px;width:8px;height:8px;margin-left:-4px;border:1px solid;background:#fff;border-radius:50%}.hit{background:#202b39}
+input{display:block;accent-color:var(--ink);width:100%;margin:9px 0;cursor:pointer}#scrub{margin:16px 0 5px}.readout{padding:10px 13px;border-left:4px solid var(--gold);background:#fff5d5;border-radius:2px 8px 8px 2px;margin:8px 0}
+svg{width:100%;display:block;font-weight:600;overflow:visible}svg text{fill:var(--ink)}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{font-weight:600;font-size:15px;display:block}.cols>label{background:#f4f4ed;padding:10px 12px;border-radius:10px}.cols output{float:right}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px dashed #a29d8d;padding:8px 4px;text-align:left}td:nth-child(2),td:nth-child(3),th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+summary{font-weight:bold;cursor:pointer}details{margin:12px 0}a{color:#175280}#toy{margin-top:8px}
+@media(max-width:550px){.cols{grid-template-columns:1fr;gap:6px}main{margin-top:15px}body{font-size:15px}.track,td,th{font-size:13px}.tick{font-size:11px}button{padding:5px 9px;font-size:13px}.tag{font-size:12px}#sentence{min-height:74px}#live{min-height:70px}h2{line-height:1.4}}
+</style>
+<main>
+<header><b>OLLUPI　/　推理优化笔记</b><span>02.1　·　PROFILING</span></header>
+<h1>等了多久？<mark>忙了多久？</mark></h1>
+<p>先读一条 Qwen4 请求，再把其中一次专家加载放慢来看。</p>
+<section>
+<div class="line"><h2>①　首批 token 在哪里？</h2><span class="tag" style="background:var(--mint)">本机实测 · 服务端</span></div>
+<p class="sub">Apple M6　/　Splash 1.9.1 + PR #1419　/　Qwen4 Q4 + LoRA + DFlash2</p>
+<div class="track" id="track">
+<div class="first">等待首批 token<br>19.65 秒</div><div class="next">后续输出<br>8.13 秒</div>
+<span class="tick" style="left:0">接收</span><span class="tick" style="left:70.7423%;transform:translateX(-50%)">首批到达</span><span class="tick" style="right:0">结束</span><i id="needle" class="needle"></i>
+</div>
+<input aria-label="回放服务端时间" type="range" id="scrub" min="0" max="27.77774346" step="any" value="19.65063287">
+<div class="line"><div class="buttons"><button class="play" id="play">从头播放 ×3</button><button id="jump">跳到首批</button><button id="end">看结束</button></div><output id="clock"></output></div>
+<div class="readout" id="live"></div>
+<p>约 <b>71%</b> 的时间花在首批到达之前。输入处理、排队、缓存恢复、预填充和首次选词都可能在这一段。单独的分词计时是 <b>213.4 毫秒</b>，没有它的精确起止点。</p>
+<details><summary>为什么小圆点有的挤在一起，有的隔得很远？</summary>
+<p>圆点表示能从计数器还原的部分 token 回调时刻。用首批时间加上累计回调间隔即可复算。期间可能还有别的回调，一个回调也可能带多个 token。首批时间记录在服务端收到引擎事件时，客户端还要接收和显示文字。</p>
+</details>
+</section>
+<section>
+<div class="line"><h2>②　GPU 真的等了 8 毫秒吗？</h2><span class="tag" style="background:#ffe397">教学模拟 · 可调参数</span></div>
+<p>路由器选好了专家。蓝色专家已经驻留，绿色专家需要读取。两路同时开始，等两边都就绪，才能进行依赖它们的下一步。图中省略了重排与调度开销。</p>
+<svg id="toy" viewBox="0 0 620 242" role="img" aria-label="GPU 处理常驻专家的矩阵，同时 SSD 读取缺失专家到统一内存。条纹表示 GPU 先完成时的等待。">
+<defs>
+<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="8" height="8" fill="#ffe8d9"/><path d="M0 0V8" stroke="#ed7f54" stroke-width="4"/></pattern>
+<marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="#202b39" stroke-width="1.4"/></marker>
+</defs>
+<g stroke="#202b39" stroke-width="2.4" stroke-linejoin="round" fill="#fff">
+<g transform="rotate(-3 56 43)"><rect x="13" y="17" width="88" height="53" rx="10" fill="#91e4c3"/><path d="M13 51H101M24 60h6m6 0h6"/><text x="57" y="42" stroke="none" text-anchor="middle" font-size="21">SSD</text></g>
+<path d="M106 42H244" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="255" y="6" width="158" height="75" rx="12" fill="#fff7dc"/>
+<text x="334" y="30" text-anchor="middle" stroke="none" font-size="19">统一内存</text>
+<rect x="266" y="40" width="60" height="30" rx="6" fill="#9cd5ff"/><rect id="slot" x="341" y="40" width="60" height="30" rx="6" stroke-dasharray="4 3"/>
+<path d="M417 42H483" marker-end="url(#arrow)"/>
+<g id="packet"><rect x="-18" y="-13" width="36" height="26" fill="#91e4c3" rx="4"/><path d="M-6 -13V13M6 -13V13M-18 0H18" stroke-width="1.5"/></g>
+<rect x="494" y="6" width="118" height="75" rx="12" fill="#ebf5ff"/><g id="matrix"></g>
+</g>
+<g font-size="19" text-anchor="middle"><text x="296" y="62">A</text><text x="371" y="62" id="slotText">···</text><text x="553" y="29">GPU</text></g>
+<g font-size="19"><text x="10" y="133">算 A</text><text x="10" y="183">读 B</text></g>
+<g stroke="#202b39" stroke-width="2">
+<rect x="88" y="107" height="36" rx="6" fill="#9cd5ff" id="gbar"/>
+<rect x="88" y="157" height="36" rx="6" fill="#91e4c3" id="ibar"/>
+<rect id="wait" y="107" height="36" rx="3" fill="url(#hatch)"/>
+<path d="M88 206H592" stroke="#a69d85"/>
+<path id="gate" stroke-dasharray="4 4"/><path id="pin" stroke="#c23918" stroke-width="3"/>
+</g>
+<g font-size="17"><text x="84" y="228">0</text><text x="331" y="228">6</text><text x="558" y="228">12 ms</text><text id="gateLabel" text-anchor="end" y="101"/></g>
+</svg>
+<div class="cols">
+<label>算 A <output id="gval"></output><input type="range" min="1" max="12" value="6" id="g"></label>
+<label>读 B <output id="ival"></output><input type="range" min="1" max="12" value="8" id="io"></label>
+</div>
+<div class="buttons"><button id="run" class="play">慢放一次</button><button id="faster">把读取降到 4 ms</button><button id="reset">回到 6 和 8</button></div>
+<div class="readout" id="sentence"></div>
+<p>橙色斜线标出 GPU 算完 A 后还要等 B 的时间。试着把读取从 8 降到 4，观察这一步究竟省下了几毫秒。</p>
+<details><summary>查看公式和答案</summary><p>同时起跑、两边都要完成时，总耗时取两者中较大的值。GPU 等待为 max(0, 读取时间 − 计算时间)。读取从 8 降到 4，计算仍为 6，总时间从 8 降到 6，只省了 2 毫秒。此时继续加快读取，这一步仍需 6 毫秒。</p></details>
+</section>
+<section>
+<div class="line"><h2>③　回到这条请求</h2><span class="tag" style="background:var(--mint)">本机计数器差值</span></div>
+<table><thead><tr><th>观察对象</th><th>Prefill</th><th>Decode</th></tr></thead>
+<tbody>
+<tr><td>模型命令墙钟累计</td><td>17.70 s</td><td>8.12 s</td></tr>
+<tr><td>Metal 命令跨度累计</td><td>17.60 s</td><td>8.12 s</td></tr>
+<tr><td>专家主机工作累计</td><td>14.49 s</td><td>5.39 s</td></tr>
+<tr><td>专家源读取量</td><td>1.76 GiB</td><td>2.08 GiB</td></tr>
+</tbody></table>
+<p><b>试着把第一列的 17.60 和 14.49 加起来。</b> 得到 32.09 秒，比整条请求还长。Metal 命令跨度跨过了中间的等待，专家加载时 GPU 也可能在做别的工作。</p>
+<p>因此还不能把 14.49 秒当成能省掉的时间。下一步要找到每次缺失专家到齐的时刻，以及 GPU 算完可用任务的时刻。只有对齐时间线，才能看出谁在等谁。</p>
+</section>
+<footer>本机只读观察 · 2026-12-23　<a href="selected.json">选取的计数器</a>　<a href="../2026-12-23-profiling.md">口径与源码</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tt=19.65063287, total=27.77774346;
+const marks=[tt,20.807511,22.197997,22.942238,24.035642,25.441752,26.175556,27.496315,27.776677];
+const dots=marks.map(t=>{let n=document.createElement('i');n.className='pulse';n.style.left='calc('+t/total*100+'% - 4px)';$('track').append(n);return n});
+let raf, playing=false;
+function show(t){
+ $('scrub').value=t;$('clock').textContent=t.toFixed(2)+' / 27.78 s';
+ $('needle').style.left='calc('+t/total*100+'% - 1px)';
+ dots.forEach((d,i)=>d.classList.toggle('hit',t>=marks[i]));
+ $('live').textContent=t<tt?'首批尚未到达。此刻具体在运行哪个内核，现有计数器无法回答。':t===tt?'第一批 token 到达服务端。用户看到文字还要经过网络与客户端渲染。':t<total?'正在输出。距首批到达已过去 '+(t-tt).toFixed(2)+' 秒。':'服务端处理结束。首批之后用了 8.13 秒，包含后续生成与收尾。';
+}
+function stop(){cancelAnimationFrame(raf);playing=false;$('play').textContent='从头播放 ×3'}
+$('play').onclick=()=>{if(playing){stop();$('play').textContent='继续 ×3';return}
+ const from=$('play').textContent==='继续 ×3'?+$('scrub').value:0;
+ playing=true;$('play').textContent='暂停';const origin=performance.now();
+ function draw(ts){const t=Math.min(total,from+Math.max(0,ts-origin)*.003);show(t);if(t<total)raf=requestAnimationFrame(draw);else stop()}raf=requestAnimationFrame(draw)};
+$('scrub').oninput=()=>{stop();show(+$('scrub').value)};
+$('jump').onclick=()=>{stop();show(tt)};$('end').onclick=()=>{stop();show(total)};show(tt);
+const cells=Array.from({length:18},(_,i)=>{const n=document.createElementNS('http://www.w3.org/2000/svg','rect');
+ for(const [k,v] of Object.entries({x:506+(i%6)*16,y:36+Math.floor(i/6)*13,width:13,height:10,rx:2,'stroke-width':1.2}))n.setAttribute(k,v);
+ $('matrix').append(n);return n});
+let frame;
+function toy(t){
+ const a=+$('g').value,b=+$('io').value,m=Math.max(a,b),w=Math.max(0,b-a),X=v=>88+42*v;
+ $('gval').value=a+' ms';$('ival').value=b+' ms';
+ for(let [id,v] of [['gbar',a],['ibar',b],['wait',w]]) $(id).setAttribute('width',42*v);
+ $('wait').setAttribute('x',X(a));$('gateLabel').setAttribute('x',X(m)+8);
+ $('gateLabel').textContent=m+' ms 汇合';$('gate').setAttribute('d','M'+X(m)+' 104V204');
+ $('pin').setAttribute('d','M'+X(t)+' 104V204');
+ $('slot').setAttribute('fill',t>=b?'#91e4c3':'#fff');$('slotText').textContent=t>=b?'B':'···';
+ $('packet').style.display=t>=b?'none':'block';$('packet').setAttribute('transform','translate('+(128+100*t/b)+' 42)');
+ cells.forEach((c,i)=>c.setAttribute('fill',i<Math.floor(18*t/a)?'#72bcf7':'#fff'));
+ const phase=t>=m?'两路都到了':t>=a?'GPU 正在等 B':t>=b?'B 已就绪，A 还在算':'算 A 与读 B 同时进行';
+ $('sentence').textContent=t.toFixed(1)+' ms · '+phase+'。这一步共需 '+m+' ms，GPU 等 B 共 '+w+' ms。';
+}
+function replay(){cancelAnimationFrame(frame);let start=performance.now(),m=Math.max(+$('g').value,+$('io').value);
+ function draw(ts){let t=Math.min(m,Math.max(0,ts-start)/470);toy(t);if(t<m)frame=requestAnimationFrame(draw)}frame=requestAnimationFrame(draw)}
+$('run').onclick=replay;$('faster').onclick=()=>{$('io').value=4;replay()};$('reset').onclick=()=>{$('g').value=6;$('io').value=8;replay()};
+for(const k of ['g','io'])$(k).oninput=()=>{cancelAnimationFrame(frame);toy(Math.max(+$('g').value,+$('io').value))};toy(6.5);
+</script></html>

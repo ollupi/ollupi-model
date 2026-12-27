@@ -1,0 +1,17 @@
+diff --git a/runtime/ops/KernelSelection.cpp b/runtime/ops/KernelSelection.cpp
+index 718ff042..0654f951 100644
+--- a/runtime/ops/KernelSelection.cpp
++++ b/runtime/ops/KernelSelection.cpp
+@@ -301,6 +301,12 @@ LinearConfig bf16Projection(const KernelCalibration &calibration, StepKind step,
+     return {.tile = LinearTile::GgufColumn,
+             .splits = columnSplits(p.columnSplits, n, k, unit.weightBits16, cores),
+             .oneGateUpPass = gateUp};
++  // Experiment for a 12-core M6: keep the low projection within one threadgroup per tile.
++  if (matrix && step == StepKind::Decode && cores == 12 &&
++      calibration.memoryBytesPerSecond == DeviceCapabilities::classMemoryBytesPerSecond(GpuClass::Apple11, 12) &&
++      w.rows >= 3 && w.rows <= 16 && n == 256 && k == 8192 && unit.weightBits16 == 136 && !unit.fused &&
++      w.epilogue == LinearEpilogue::HyperLow)
++    return {.tile = LinearTile::GgufMatrix, .splits = 1};
+   if (matrix)
+     return {.tile = LinearTile::GgufMatrix,
+             .splits = matrixSplits(p.matrixSplits, w, unit.weightBits16, cores, calibration.memoryBytesPerSecond)};

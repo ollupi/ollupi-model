@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拆开一个 IQ4_XS 字节</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#152f35;font:16px/1.6 system-ui,sans-serif}
+main{max-width:770px;margin:auto;padding:32px 18px}h1{margin:.25em 0;font-size:clamp(26px,5vw,40px)}
+h2{font-size:18px;margin:0 0 10px}small,footer{color:#495e65}section{background:white;border:1px solid #dadfdc;border-radius:14px;padding:18px;margin:14px 0}
+button{cursor:pointer;color:inherit;font:inherit;padding:6px 10px;border-radius:8px;border:1px solid #bbc8c7;background:white}
+button[aria-pressed=true]{background:#13383a;color:white}
+nav,.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+input{accent-color:#136f67;width:100%;margin:14px 0}
+code,.num{font:600 18px ui-monospace,monospace}#bits{font-size:24px;letter-spacing:.1em}
+.hi,.lo{border-radius:5px;padding:4px 9px}.hi{background:#ffe0c1;color:#873900}.lo{background:#c7f0e3;color:#075c4d}
+#book{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;font:12px/2 ui-monospace,monospace;text-align:center;margin:8px 0}
+#book>span{background:#eef2f1;position:relative;padding:2px;border-radius:4px}
+#book .l{box-shadow:inset 0 -4px #159477}#book .h{border-top:4px solid #ed8a34;padding-top:0}
+#book b{display:block}article{text-align:center;background:#eff6f4;border-radius:8px;padding:10px;margin:8px 0}
+i{display:block;color:#59807c;text-align:center;font-style:normal}#result{font:600 16px/1.6 ui-monospace,monospace}
+#path{display:flex;gap:8px;flex-direction:column;margin:14px 0}#path div{padding:7px;border-left:4px solid #287b72;background:#edf6f3}
+#path div.wait{border-color:#d57a29;background:#fff2e4}
+@media(max-width:610px){#book{grid-template-columns:repeat(8,1fr)}section{padding:12px}body{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){#path div{animation:show .3s both}@keyframes show{from{opacity:0;transform:translateY(-5px)}}}
+</style>
+<main>
+<small>SPLASH 1.9.1　/　MoE　/　IQ4_XS</small>
+<h1>一个字节怎样变成两个权重？</h1>
+<p>第 4 层（blk.3）· 专家 41 · 第 1 个输出通道 · 前两个权重。切换实测样本，或拖动滑块试试其他组合。</p>
+<section>
+<nav><button id="g">Gate 原值 0x07</button><button id="u">Up 原值 0x67</button></nav>
+<p id="raw"></p>
+<div class="row" id="bits"></div>
+<input aria-label="选择重排后的字节" type="range" min="0" max="255" value="7" id="byte">
+<div class="row"><span class="lo" id="low"></span><span class="hi" id="high"></span></div>
+<i>↓</i>
+<div id="book"></div>
+<small>上排为索引，下排为码本值。绿色下沿代表低四位，橙色上沿代表高四位。</small>
+<i>↓</i>
+<article id="pair"></article>
+<i>↓</i>
+<article id="result"></article>
+</section>
+<section>
+<h2>三个版本在哪里取这对数？</h2>
+<nav id="tabs"><button>A　现场建表</button><button>B　复制预制表</button><button>C　直接查常量</button></nav>
+<div id="path"></div>
+<small>绿色是计算或读写，橙色是组内同步。切换的动画只表示执行顺序，各步长度与实际耗时无关。</small>
+</section>
+<footer>真实 GGUF 样本与教学模拟。滑动后只替换索引，沿用当前样本的缩放系数。<a href="../2026-12-24-iq4-gate.md">查看实验笔记</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), book=[-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113]
+const samples=[{name:'Gate',raw:'87 A0',v:7,d:-2.0265579223632812e-5,s:-21},{name:'Up',raw:'87 56',v:103,d:2.2232532501220703e-5,s:25}]
+let sample,mode=0
+function half(x){
+  if(!x)return 0
+  const unit=2**Math.max(-24,Math.floor(Math.log2(Math.abs(x)))-10)
+  const a=x/unit,b=Math.floor(a)
+  return unit*(a-b===.5?b+(b&1):Math.round(a))
+}
+function select(i){
+  sample=samples[i]; $('byte').value=sample.v
+  ;['g','u'].forEach((id,j)=>$(id).setAttribute('aria-pressed',j===i))
+  update()
+}
+function update(){
+  const v=+$('byte').value,l=v&15,h=v>>4,scale=sample.d*sample.s
+  const bin=x=>x.toString(2).padStart(4,'0')
+  $('raw').textContent=sample.name+' 的 GGUF 前两字节为 '+sample.raw+'。重排时取各自的低四位，按顺序放进新字节的低位和高位。'+(v===sample.v?'当前为真实样本。':'当前为模拟索引。')
+  $('bits').innerHTML='<span class="hi">'+bin(h)+'</span><span class="lo">'+bin(l)+'</span> = 0x'+v.toString(16).padStart(2,'0').toUpperCase()
+  $('low').textContent='第一个索引 '+l;$('high').textContent='第二个索引 '+h
+  $('book').innerHTML=book.map((n,i)=>'<span class="'+(i===l?'l ':'')+(i===h?'h':'')+'">'+i+'<b>'+n+'</b></span>').join('')
+  $('pair').textContent='表项 ['+v+'] = ('+book[l]+', '+book[h]+')'
+  $('result').textContent='× '+scale.toFixed(10)+' → FP16 ('+[l,h].map(i=>half(book[i]*scale).toFixed(8)).join(', ')+')'
+}
+function choose(i){
+  mode=i;document.querySelectorAll('#tabs button').forEach((el,j)=>el.setAttribute('aria-pressed',i===j))
+  const steps=i===2?['直接从常量表中读取数值对']:[i?'64 个线程各复制 4 对到组内内存':'64 个线程各算 4 对，写入组内内存','等待全组写好 256 项表','从组内表读取数值对']
+  steps.push('按块缩放，Gate 和 Up 两个 SIMD 组分别做点积','等待 Gate 写完结果','Up 组计算 SiLU(Gate) × Up，写回 BF16')
+  $('path').innerHTML=steps.map((s,j)=>'<div class="'+(s.startsWith('等待')?'wait':'')+'" style="animation-delay:'+j*.14+'s">'+(j+1)+'　'+s+'</div>').join('')
+}
+$('g').onclick=()=>select(0);$('u').onclick=()=>select(1);$('byte').oninput=update
+document.querySelectorAll('#tabs button').forEach((el,j)=>el.onclick=()=>choose(j))
+select(0);choose(0)
+</script>
+</html>

@@ -40,9 +40,21 @@ ai qwen4 stable
 
 [推理笔记](notes/qwen4-inference.md)记录张量形状、手算示例和 Splash 源码位置。也可以单独查看[四条残差流的写回演示](notes/qwen4-inference/residual.html)。
 
-## Splash 本机调优
+## 第一课 · MoE 调度优化
 
-[交互图](notes/2026-12-22-splash-m6/index.html)可以切换输入行数、专家格式和路由分布。[实验记录与复现步骤](notes/2026-12-22-splash-m6.md)说明如何把一次预填充中的专家投影从两次 GPU 调度合成一次。实验补丁只在独立构建中运行。
+[从 288 行输入读懂一次调度合并](notes/2026-12-23-splash-lesson-1.md)串起路由、矩阵分块、内核选择和实测结果。[交互动画](notes/2026-12-22-splash-m6/index.html)可以切换常驻专家与按需加载，观察线程组何时交接。[实验记录与复现步骤](notes/2026-12-22-splash-m6.md)保留原始对照。
+
+[官方 Splash](https://github.com/incoai/splash) 的[组织 fork](https://github.com/ollupi/splash)用于引擎实验。本仓库保存笔记、脚本、补丁和测量记录。第一课以 1.9.0 为基线。
+
+## 第二课 · 读懂一次推理的耗时
+
+[交互动画](notes/2026-12-23-profiling/index.html)从一条真实 Qwen4 请求的首批延迟出发，模拟常驻专家计算与 SSD 读取重叠。[学习笔记](notes/2026-12-23-profiling.md)解释 Splash 的计时边界与计数器，区分实测、推导和未测指标。
+
+### M6 持续生成优化
+
+[v6 AD-IQ4_XS 优化清单](notes/2026-12-24-atomic-v6.md)按 Splash 1.9.1 正式版、无外挂 LoRA 梳理候选方案。先读 [Q8_0 输出头手算](notes/2026-12-24-q8-output.md)，看两种缩放顺序为什么会给「人工智能」打出不同的分数。
+
+[IQ4_XS 查表实验](notes/2026-12-24-iq4-gate.md)取出专家 41 的两个真实权重，比较三种 Metal 查表方式。[交互页](notes/2026-12-24-iq4-gate/index.html)可拆解一个字节，查看两次组内同步各自的用途。
 
 ## SGLang 比赛准备
 

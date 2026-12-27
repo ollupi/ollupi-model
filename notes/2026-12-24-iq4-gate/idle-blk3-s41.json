@@ -1,0 +1,23 @@
+{
+  "layer": 3,
+  "seed": 41,
+  "commit": "4250b8664936b2cfb21d556bea517c9dfe1961a8",
+  "before": {
+    "active": 0,
+    "submitted": 11,
+    "thermal": "nominal",
+    "pressure": "warning"
+  },
+  "after": {
+    "active": 0,
+    "submitted": 11,
+    "thermal": "nominal",
+    "pressure": "warning"
+  },
+  "checks": [
+    "Apple M6 seed=41 experts 41 72 103 134 165 196 227 2",
+    "rows=1 OK pairs=256 CPU projections=8192 GPU outputs=4096 repeats=12",
+    "rows=2 OK pairs=256 CPU projections=16384 GPU outputs=8192 repeats=12"
+  ],
+  "no_new_splash_requests": true
+}

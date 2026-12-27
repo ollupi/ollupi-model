@@ -1,0 +1,33 @@
+{
+  "seed": 41,
+  "commit": "4250b8664936b2cfb21d556bea517c9dfe1961a8",
+  "layers": [
+    0,
+    14,
+    38
+  ],
+  "checks": [
+    "GPU=Apple M6 seed=41 cycles=1 reps=3",
+    "offset=1096184608 scales=740 raw=26738688 packed=26150912 ans=25067424 bytes",
+    "offset=8270723104 scales=825 raw=26738688 packed=26150912 ans=24977264 bytes",
+    "offset=20510963232 scales=902 raw=26738688 packed=26150912 ans=24467376 bytes",
+    "verified 75497472 codes and 2359296 scales on GPU",
+    "FP32 and BF16 match in all modes, 3 inputs x 3 layers x (1+2) rows x 12288 columns"
+  ],
+  "before": {
+    "active": 1,
+    "submitted": 149,
+    "thermal": "nominal",
+    "pressure": "warning"
+  },
+  "after": {
+    "active": 1,
+    "submitted": 149,
+    "thermal": "nominal",
+    "pressure": "warning"
+  },
+  "no_new_splash_requests": false,
+  "seconds": 0.7905979156494141,
+  "cycles": 1,
+  "reps": 3
+}

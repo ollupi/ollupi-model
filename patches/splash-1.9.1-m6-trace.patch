@@ -1,0 +1,21 @@
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+index ef6ce4be..79d3a53b 100644
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -2,6 +2,7 @@
+ // kernels/prefill/gguf_prefill_int8.metal, kernels/decode/linear_gguf_sgmatrix.metal,
+ // kernels/decode/linear_gguf_column.metal); KernelSelection.cpp picks the plans.
+ #include "Linear.hpp"
++#include <cstdio>
+ 
+ #include "metal/abi/ExecutionGeometry.h"
+ #include "metal/abi/Gguf.h"
+@@ -913,6 +914,8 @@ void Linear::addGgufMatrix(metal::CommandGraph &graph, const LinearBuffers &b, c
+     throw std::invalid_argument("the matrix block tile is not this GPU family's: its calibration plans none");
+   const LinearWorkload w = plan.workload();
+   const uint32_t splits = plan.configuration().splits;
++  if (step_ == StepKind::Decode && w.matrix.inputSize == 8192 && w.matrix.outputSize == 256)
++    std::fprintf(stderr, "HC_MATRIX rows=%u splits=%u\n", w.rows, splits);
+   const auto [partials, counters] = splitScratch(b, splits);
+   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
+   const auto &policy = calibration_.projection;

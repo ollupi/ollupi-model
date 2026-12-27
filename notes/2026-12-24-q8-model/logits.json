@@ -1,0 +1,80 @@
+{
+  "vocabulary": 248320,
+  "input_sha256": "3b642f470280c6cf61c5493474d99eb58424095e21eb0416caaaad0ce7f754d5",
+  "modes": [
+    [
+      0,
+      0,
+      2512,
+      10,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      2512,
+      10,
+      2522,
+      0
+    ],
+    [
+      0,
+      0,
+      3078,
+      12,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      3078,
+      12,
+      3090,
+      0
+    ],
+    [
+      0,
+      0,
+      2508,
+      10,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      2508,
+      10,
+      2518,
+      0
+    ]
+  ],
+  "windows": [
+    {
+      "end": 48,
+      "decode_rows": 32,
+      "values": 8194560,
+      "bitwise_mismatches": 0,
+      "base_sha256": "da7efb5571dccfbff4e5110af128d64b8474eb66d13cdacaab0a32d0a0ec870b",
+      "packed_sha256": "da7efb5571dccfbff4e5110af128d64b8474eb66d13cdacaab0a32d0a0ec870b"
+    },
+    {
+      "end": 112,
+      "decode_rows": 40,
+      "values": 10181120,
+      "bitwise_mismatches": 0,
+      "base_sha256": "2929f53587ac9c3f46b6d6ffcc8ecbb50ca6fa15a737b597f5ea5962eec6b6e4",
+      "packed_sha256": "2929f53587ac9c3f46b6d6ffcc8ecbb50ca6fa15a737b597f5ea5962eec6b6e4"
+    },
+    {
+      "end": 176,
+      "decode_rows": 32,
+      "values": 8194560,
+      "bitwise_mismatches": 0,
+      "base_sha256": "cabb764326298dd96ffa9c9a6c88b651c58bd8c4cb9c505eb2d00fc5716d1eaa",
+      "packed_sha256": "cabb764326298dd96ffa9c9a6c88b651c58bd8c4cb9c505eb2d00fc5716d1eaa"
+    }
+  ]
+}

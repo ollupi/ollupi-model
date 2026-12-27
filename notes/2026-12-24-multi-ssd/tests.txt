@@ -1,0 +1,28 @@
+test_bad_sha_and_update (__main__.CacheTest.test_bad_sha_and_update) ... ok
+test_busy_and_clear (__main__.CacheTest.test_busy_and_clear) ... ok
+test_coalesce_across_processes (__main__.CacheTest.test_coalesce_across_processes) ... 正在等待已有复制完成，随后复用已校验的分片…
+正在等待已有复制完成，随后复用已校验的分片…
+正在等待已有复制完成，随后复用已校验的分片…
+ok
+test_disk_reserve_reclaims_only_what_is_needed (__main__.CacheTest.test_disk_reserve_reclaims_only_what_is_needed) ... LRU 释放  a · 0.00 GiB
+ok
+test_dry_run_management (__main__.CacheTest.test_dry_run_management) ... ok
+test_hit_bypasses_unrelated_writer (__main__.CacheTest.test_hit_bypasses_unrelated_writer) ... ok
+test_invalid_key_cannot_select_files (__main__.CacheTest.test_invalid_key_cannot_select_files) ... ok
+test_lease_through_exec (__main__.CacheTest.test_lease_through_exec) ... ok
+test_lru_refresh (__main__.CacheTest.test_lru_refresh) ... LRU 释放  b · 0.00 GiB
+LRU 释放  a · 0.00 GiB
+ok
+test_no_manifest_update_and_orphan (__main__.CacheTest.test_no_manifest_update_and_orphan) ... ok
+test_reuse_and_full (__main__.CacheTest.test_reuse_and_full) ... ok
+test_skip_active_and_refuse_impossible (__main__.CacheTest.test_skip_active_and_refuse_impossible) ... LRU 释放  b · 0.00 GiB
+ok
+test_space_dry_off (__main__.CacheTest.test_space_dry_off) ... 预览  v6 · ple · 启动时准备，不写盘
+v6 缓存不可用  可释放的空闲缓存不足，保留运行中模型和系统空间，本次使用外置原件
+ok
+test_symlink_parent_protection (__main__.CacheTest.test_symlink_parent_protection) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.379s
+
+OK

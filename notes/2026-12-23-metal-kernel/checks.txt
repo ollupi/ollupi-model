@@ -1,0 +1,7 @@
+Apple M6, SIMD width 32, pipeline max threads per group 1024
+size 16: 32 groups, 32 SIMD groups, 512 outputs and IDs verified
+size 32: 16 groups, 16 SIMD groups, 512 outputs and IDs verified
+size 64: 8 groups, 16 SIMD groups, 512 outputs and IDs verified
+size 128: 4 groups, 16 SIMD groups, 512 outputs and IDs verified
+size 256: 2 groups, 16 SIMD groups, 512 outputs and IDs verified
+size 512: 1 groups, 16 SIMD groups, 512 outputs and IDs verified

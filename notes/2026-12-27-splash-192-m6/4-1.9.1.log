@@ -1,0 +1,90 @@
+12:33:41 Loading · local/qwen4
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[transformers] You are using a model of type `qwen4_exp` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+12:33:42 Chat template · renders later system messages in place, declares later tools with the top-level tools, generation prompt 4-5 tokens
+12:33:43 Weights loaded in 1.89 s.
+12:33:43 Decode cycles verify the rows their cost line's floor passes (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+12:33:43 SSD cache: up to 8.0 GiB of persistent files in /var/folders/m3/902pn71s0n16vl7870pq16j80000gn/T/m6-bench-zjxtf5pf/kv/5a9a6cca18a9d252e07e55339aee33b7 (its quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 352 KiB and states of 19 MiB, a state's write staging through 19 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+12:33:43 Table per_layer_token_embd.weight streams from its file: 12207 MiB stay on the SSD; row cache of 2097152 rows in 216 MiB, the most --ple-memory auto takes: the rows of every id a 128K-token prompt stages; 32 readers.
+12:33:43 Routed experts stream from their files: 6093 slots for 10240 experts (59%) in 10567 MiB, a store of 11107 MiB in 2 chunks, all that --expert-memory auto leaves it beside the floors and the KV kept resident; it gives none back, its floor, 11107 MiB, 100% of its slots, being all of it.
+12:33:43 Long requests keep their KV on the SSD cache: 131072 tokens of context (bound: asked; window 1048576, resident 159729, spilled 623665, disk 760736); hot block cache 371 MiB (floor 371 MiB); history staging in 2 buffers; SSD room for active KV 8.0 GiB.
+12:33:43 Persistent cache /var/folders/m3/902pn71s0n16vl7870pq16j80000gn/T/m6-bench-zjxtf5pf/kv/5a9a6cca18a9d252e07e55339aee33b7: took back 0 restore points over 0 KV blocks (0 MiB); left 0 copies behind.
+12:33:43 Warming up · 0 of 13 steps
+12:33:45 Warming up · 1 of 13 steps
+12:33:45 Warming up · 2 of 13 steps
+12:33:45 Warming up · 3 of 13 steps
+12:33:45 Warming up · 4 of 13 steps
+12:33:45 Warming up · 5 of 13 steps
+12:33:45 Warming up · 6 of 13 steps
+12:33:45 Warming up · 7 of 13 steps
+12:33:46 Warming up · 8 of 13 steps
+12:33:46 Warming up · 9 of 13 steps
+12:33:46 Warming up · 10 of 13 steps
+12:33:46 Warming up · 11 of 13 steps
+12:33:46 Warming up · 12 of 13 steps
+12:33:46 Warming up · 13 of 13 steps
+12:33:46 Runtime precision on GPU family 11 with 12 cores: weights original, as their files store them (--weights), KV cache nvfp4 (--kv-format), cached states int8 (--cached-states), activations bf16 (--activations).
+12:33:46 Memory: growth paused; waiting=0; suspended=0
+12:33:46 Ready · local/qwen4 · context 128K · http://127.0.0.1:19938
+12:33:47 Started · request 1 · input 41 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:33:47 Memory: in-service claim of request 1 needs 19.8 MiB, 1 state buffers: met past the host (0.0 MiB now, 0.0 later)
+12:33:48 TTFT of request 1: 1234.58 ms: own prefill 1232.56, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 2.01575
+12:33:48 Memory: optional claim of request 1 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:33:50 Done · request 1 · input 41 · cached 0 · output 96 · TTFT 1.2s · 56.8 tok/s · 4.0 tok/cycle
+12:33:50 Memory: in-service claim of request 2 needs 77.0 MiB, a state buffer no cached state holds: met past the host (0.0 MiB now, 0.0 later)
+12:33:50 Started · request 2 · input 41 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:33:51 TTFT of request 2: 695.318 ms: own prefill 695.201, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.116334
+12:33:52 Memory: optional claim of request 2 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:33:53 Done · request 2 · input 41 · cached 0 · output 96 · TTFT 0.7s · 45.2 tok/s · 2.4 tok/cycle
+12:33:53 Memory: in-service claim of request 3 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:33:53 Started · request 3 · input 62 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:33:53 TTFT of request 3: 786.133 ms: own prefill 785.947, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.186166
+12:33:54 Memory: optional claim of request 3 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:33:58 Done · request 3 · input 62 · cached 0 · output 192 · TTFT 0.8s · 42.2 tok/s · 2.1 tok/cycle
+12:33:58 Memory: in-service claim of request 4 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:33:58 Started · request 4 · input 54 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:33:59 TTFT of request 4: 1027.6 ms: own prefill 1027.44, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.165917
+12:33:59 Memory: optional claim of request 4 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:02 Done · request 4 · input 54 · cached 0 · output 192 · TTFT 1.0s · 56.6 tok/s · 3.5 tok/cycle
+12:34:02 Memory: in-service claim of request 5 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:02 Started · request 5 · input 59 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:04 TTFT of request 5: 1216.56 ms: own prefill 1216.37, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.187666
+12:34:04 Memory: optional claim of request 5 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:09 Done · request 5 · input 59 · cached 0 · output 192 · TTFT 1.2s · 37.4 tok/s · 1.5 tok/cycle
+12:34:09 Memory: in-service claim of request 6 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:09 Started · request 6 · input 51 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:10 TTFT of request 6: 1198.55 ms: own prefill 1198.44, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.106916
+12:34:11 Memory: optional claim of request 6 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:13 Done · request 6 · input 51 · cached 0 · output 192 · TTFT 1.2s · 57.4 tok/s · 3.3 tok/cycle
+12:34:13 Memory: in-service claim of request 7 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:13 Started · request 7 · input 75 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:15 TTFT of request 7: 1533.6 ms: own prefill 1533.32, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.28171
+12:34:16 Memory: optional claim of request 7 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:19 Done · request 7 · input 75 · cached 0 · output 192 · TTFT 1.5s · 47.6 tok/s · 2.3 tok/cycle
+12:34:19 Memory: in-service claim of request 8 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:19 Started · request 8 · input 63 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:20 TTFT of request 8: 1201.03 ms: own prefill 1200.83, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.205667
+12:34:20 Memory: optional claim of request 8 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:23 Done · request 8 · input 63 · cached 0 · output 192 · TTFT 1.2s · 57.8 tok/s · 3.9 tok/cycle
+12:34:23 Memory: in-service claim of request 9 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:23 Started · request 9 · input 41 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:24 TTFT of request 9: 901.825 ms: own prefill 901.613, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.2115
+12:34:25 Memory: optional claim of request 9 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:27 Done · request 9 · input 41 · cached 0 · output 192 · TTFT 0.9s · 68.7 tok/s · 5.0 tok/cycle
+12:34:27 Memory: in-service claim of request 10 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:27 Started · request 10 · input 60 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:28 TTFT of request 10: 1386.02 ms: own prefill 1385.7, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.328124
+12:34:29 Memory: optional claim of request 10 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:33 Done · request 10 · input 60 · cached 0 · output 192 · TTFT 1.4s · 38.6 tok/s · 1.7 tok/cycle
+12:34:33 Memory: in-service claim of request 11 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:33 Started · request 11 · input 562 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:35 TTFT of request 11: 1303.64 ms: own prefill 1303.41, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.226709
+12:34:35 Memory: optional claim of request 11 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:36 Done · request 11 · input 562 · cached 0 · output 192 · TTFT 1.3s · 114.8 tok/s · 8.0 tok/cycle
+12:34:36 Memory: in-service claim of request 12 needs 74.8 MiB, a state buffer no cached state holds: met past the host (17.5 MiB now, 0.0 later)
+12:34:36 Started · request 12 · input 4,159 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+12:34:39 TTFT of request 12: 2740.44 ms: own prefill 2740, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.44546
+12:34:40 Memory: optional claim of request 12 needs 19.8 MiB, 1 state buffers: short (0.0 MiB now, 0.0 later)
+12:34:44 Done · request 12 · input 4,159 · cached 0 · output 192 · TTFT 2.7s · 42.7 tok/s · 2.9 tok/cycle
+12:34:44 Stopping · running requests get up to 5 s to finish; a second stop signal ends them now
+12:34:44 Stopping · releasing engine resources

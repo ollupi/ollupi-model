@@ -714,9 +714,9 @@ Q₂₆ [1 × 256] × Kᵀ [256 × 26] → 只算一行分数 [1 × 26]
 <summary>回顾 · GDN、MoE、PLE 与生成</summary>
 
 - **GDN 和 Attention**　这款模型共 40 层。第 1、2、3 层用 GDN，第 4 层走 Attention 路径，每四层重复。
-- **MoE**　每层从 256 个路由专家中选 8 个，另有共享专家。详见[MoE 调度实验](2026-12-22-splash-m6.md)。
+- **MoE**　每层从 256 个路由专家中选 8 个，另有共享专家。详见[第一课的矩阵与调度](2026-12-23-splash-lesson-1.md)。
 - **PLE**　第 2 层额外按相邻 token 的组合查表。2-gram 和 3-gram 各 8 个哈希头，每头 128 维，拼接宽度 2,048。经过投影、门控和短卷积融入残差流。[源码](https://github.com/incoai/splash/blob/5ec5eb710e54bbb0e46b0c96bffb87dfad9258bd/runtime/model/Qwen4ExpTarget.cpp#L246-L271)
-- **生成**　提示词最后一行用于预测回答的第一个 token，后续解码复用缓存。
+- **生成**　提示词最后一行用于预测回答的第一个 token，后续解码复用缓存。关于计时边界，另见[一次真实请求的分析](2026-12-23-profiling.md)。
 
 </details>
 

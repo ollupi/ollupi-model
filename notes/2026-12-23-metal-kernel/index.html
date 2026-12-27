@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>512 个线程与 12 个核心 · Mac mini M6</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f0;color:#17383b;font:16px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:780px;margin:auto;padding:24px 14px 55px}h1,h2,p{margin:0 0 9px}
+h1{font-size:clamp(24px,4.3vw,33px)}h2{font-size:19px}small,footer{font-size:14px;color:#49646a}
+section{background:white;padding:clamp(12px,3vw,21px);margin:14px 0;border-radius:14px;border:1px solid #d7e0dc}
+.line,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+button{font:inherit;cursor:pointer;color:#154f4a;padding:6px 14px;background:white;border:1px solid #b7cbca;border-radius:8px}
+button[aria-pressed=true]{background:#105d55;color:white;border-color:#105d55}input{accent-color:#146c61;flex:1;min-width:100px}
+nav{margin:10px 0 12px}nav button{flex:1;padding:6px}
+.badge{font-size:13px;font-weight:700;display:inline-block;border-radius:6px;color:#126051;background:#dbf2e7;padding:3px 8px}
+.demo{background:#ffedc0;color:#79551a}
+#summary{font-size:18px;color:#0c685e;font-weight:bold;margin:12px 0 8px}
+#grid{display:grid;grid-template-columns:repeat(32,1fr);gap:5px;margin-bottom:10px}
+.group{background:#eff3f4;border:1px solid #d6e1e3;color:#516871;min-width:0;padding:5px 2px;line-height:1.25;font-size:13px}
+.group.sel{background:#e0f5e9;color:#104f42;border-color:#0c836d;box-shadow:0 0 0 1px #0c836d}
+.bars{display:flex;gap:3px;justify-content:center;margin-top:4px}
+.bars i{flex:1;background:#a5bbbb;height:10px;border-radius:3px}.sel .bars i{background:#53b19a}
+.bars i.hit{background:#f2ac33}.bars i.half{background:linear-gradient(90deg,#9ab4b5 50%,#dce3e3 50%)}
+.bars i.half.hit{background:linear-gradient(90deg,#f2ac33 50%,#dce3e3 50%)}
+#lanes{display:grid;grid-template-columns:repeat(32,1fr);gap:2px;margin:8px 0 12px}
+#lanes button{border:0;font-size:11px;line-height:28px;padding:0;border-radius:3px;background:#d8eee8;min-width:0}
+#lanes button.hit{background:#ffc357;color:#452f00;font-weight:800}
+#lanes button:disabled{background:#edf0f0;color:#9ba9a9;cursor:default}
+aside{padding:10px 12px;background:#f2f8f5;border-left:4px solid #1f8272}
+#cores{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:10px 0}
+.core{padding:5px;background:#f1f4f3;text-align:center;border-radius:6px;font-size:13px;color:#54706f}
+.core b{display:block;padding:1px;background:#dce6e6;color:#2e5455;border-radius:3px;margin:2px 0}.core .picked{color:white;background:#146f60}
+a{color:#14685f}#n{width:60px;font-size:16px;color:inherit;border:1px solid #a8bebe;border-radius:4px;padding:4px;min-width:0;flex:0 0 60px}
+@media(max-width:580px){#lanes{grid-template-columns:repeat(16,1fr)}#cores{grid-template-columns:repeat(4,minmax(0,1fr))}#grid{gap:3px}.group{font-size:11px}nav{gap:4px}nav button{padding:6px 3px}#summary{font-size:16px}h2{font-size:17px}}
+</style>
+<main>
+<small>Mac mini M6　/　12 核 GPU　/　Metal</small>
+<h1>512 个线程，怎么分给 12 个核心？</h1>
+<p>这一轮只算一个专家的 Gate。X [1 × 2048] 乘 W [2048 × 512]，每个线程算一列。试着改变每组人数，观察线程 173 的位置。</p>
+<section>
+<div class="line"><h2>① 每个 Threadgroup 放几个线程？</h2><span class="badge">本机实测分组</span></div>
+<nav id="sizes" aria-label="线程组大小"></nav>
+<div class="line"><label for="n">线程编号</label><input type="number" id="n" value="173" min="0" max="511"><input type="range" id="slider" aria-label="线程编号滑块" min="0" max="511" value="173"></div>
+<div id="summary"></div>
+<div id="grid"></div>
+<small>每个 G 方框是一个 Threadgroup，框内每条色带是一个 SIMD Group。点击任一组查看内部。</small>
+<hr style="border:0;border-top:1px solid #dfe8e3;margin:14px 0">
+<b id="zoom"></b>
+<div id="lanes"></div>
+<aside id="trace" aria-live="polite"></aside>
+</section>
+<section>
+<div class="line"><h2>② 12 个 GPU 核心可以怎样接手？</h2><span class="badge demo">分配示例 · 未实测核心位置</span></div>
+<p>假设每组交给一个核心，按核心编号循环放置。一个核心能接手多组，图中没有表示执行先后。</p>
+<div id="cores"></div>
+<div class="line"><b id="limit"></b><button id="move">换一种分配</button></div>
+<small id="explain"></small>
+</section>
+<footer>绿色标出选中的线程组，金色标出选中的 SIMD Group 和线程槽位。所有编号从 0 开始。上半部分依据本机合成 FP32 测试，输出逐列通过 CPU 核对。下半部分为教学模型，实际核心分配由硬件调度。<br>
+<a href="ids.csv">原始 GPU 编号与输出</a>　·　<a href="../../scripts/gate512.metal">查看 Kernel</a>　·　<a href="../2026-12-23-decode/input.html">回看四个线程</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),outputs=[-301, -211, 1231, -801, -1161, 1034, 1084, 190, 7, -1284, -500, 453, -725, -245, 429, -986, -54, -1961, -578, 918, -1030, -423, 806, -209, 675, 359, 483, 1363, -240, -233, 3, 2212, 1247, -399, -35, -187, 515, 203, 878, -609, -952, 1371, -756, -555, 1345, 369, 998, -1303, -72, -697, 354, 499, -810, -74, -1310, 649, -1301, -476, -434, -1265, 875, 1430, -287, 1609, 417, 150, -1549, -163, 697, 422, -440, -97, 1102, -132, -57, -771, 244, 11, -386, 179, 1723, 991, -3, -769, 182, -21, 213, 555, 698, -244, -1937, -1620, 864, 706, 712, -650, -874, 217, 1296, -1032, 264, 654, 654, 1309, -5, 1119, 812, -240, -910, 975, -265, 1090, -345, -137, -400, 623, -129, -1426, 677, -833, 893, -161, -52, -306, 407, 1327, 836, 31, 1207, -279, -165, -270, 1614, -1350, -370, -803, -203, -401, -1174, 89, 22, 1108, -829, 1265, -513, 1428, 1133, -79, -485, 1109, -84, 265, 1653, -189, -366, -34, -389, 888, 429, 35, 724, 86, -497, -4, -321, -2505, 513, -376, -1091, 709, 923, -799, 168, 130, -216, 309, 1104, -1029, 123, -22, -54, -1589, 178, 284, 347, -26, 1028, 1667, -146, -890, 2230, -2015, -816, 223, -209, 1523, -822, 84, -616, -217, -1255, 458, 189, -128, 1498, 243, -425, 317, -1049, 785, -702, 863, 1082, -319, -476, -703, 1053, -12, -584, 77, -786, -1667, -680, 630, 293, -762, 104, -526, -482, -1413, 1439, 120, -1688, 1323, -991, 107, -574, -36, 1259, 1031, -524, 576, 121, -465, 1172, -781, -541, 1622, -708, 1082, 329, 1596, 702, 514, -120, 649, 1020, -534, 138, 461, -538, -775, 908, -491, -377, -194, 1445, -1747, 1170, 66, 740, 1464, 32, 581, 729, 121, -207, -1460, 211, 468, -589, 741, 779, 451, 317, 1617, -1108, 1207, 33, 1702, 972, -769, 390, -521, -356, 637, 572, -1019, -578, 315, 44, 756, -1817, 91, -628, 1256, 864, 1234, 1477, -481, 68, 371, 267, -1144, 105, 17, 427, -1856, -2478, 601, 1572, -69, -740, 237, 1523, 730, -1139, -830, 829, -2214, 43, -947, -713, 336, 343, 758, 175, -544, 894, -1723, 995, 240, -576, -1197, 2304, -509, 237, -307, -621, 84, 534, 1289, 838, -163, 664, -373, -1302, -504, -596, -524, 927, 1729, 1628, -436, -1709, -998, 738, 1719, -1059, -989, 64, -158, -2173, 572, 383, 81, -1180, 524, 473, -1474, 570, -268, 721, 1789, 310, 842, -445, -317, 482, 487, 1283, 752, 135, -391, 118, 1289, 109, -413, 1332, 132, 680, 53, -38, -123, 489, 2677, -464, -89, -179, -530, -338, 190, -947, -1440, -630, 591, 964, -363, -175, -928, 451, 46, 827, -257, 1449, 2003, 581, 401, -308, 856, 818, 373, 59, 1716, 1059, 1405, -31, -283, -1002, 420, -974, -1684, -973, 630, 118, 1217, -136, -48, -734, 2068, -1538, 624, -42, 356, 472, 497, -224, -1006, -676, 332, 694, 1222, 1025, 186, 614, -281, 2045, 811, 290, -914, -921, 1211, 1266, -1464, 270, -386, 1182, -239, 455, 20, -89, 914, -850, 39, -35, 49, 1705, -501, -1115, -738, 411, 880, -781, 1011, -1580, -1780, -510, -1144, 1200, 542, 194, -273, 677, 1383, 1069, 118, 1057, 837, 251, -476, -381, -673];
+let size=64,col=173,offset=0;
+const sizes=[16,32,64,128,256,512];
+for(const s of sizes){
+ const b=document.createElement('button');b.textContent=s;
+ b.onclick=()=>{size=s;offset=0;render()};$('sizes').append(b)
+}
+function select(n){col=Math.min(511,Math.max(0,Math.round(n)));render()}
+$('slider').oninput=()=>select(+$('slider').value);
+$('n').onchange=()=>select(+$('n').value);
+$('move').onclick=()=>{offset=(offset+5)%12;render()};
+function render(){
+ const groups=512/size,per=Math.ceil(size/32),g=Math.floor(col/size),local=col%size,simd=Math.floor(local/32),lane=local%32;
+ $('n').value=col;$('slider').value=col;
+ for(const b of $('sizes').children)b.setAttribute('aria-pressed',Number(b.textContent)===size);
+ $('summary').textContent=groups+' 个线程组 × 每组 '+per+' 个 SIMD Group = '+groups*per+' 个 SIMD Group';
+ $('grid').replaceChildren();
+ for(let i=0;i<groups;i++){
+  const b=document.createElement('button');b.className='group'+(i===g?' sel':'');
+  b.style.gridColumn='span '+(32/Math.min(groups,8));
+  b.innerHTML='G'+i+'<div class="bars">'+Array.from({length:per},(_,j)=>'<i class="'+(i===g&&j===simd?'hit ':'')+(size<32?'half':'')+'"></i>').join('')+'</div>';
+  b.title='线程 '+i*size+'–'+((i+1)*size-1);b.onclick=()=>select(i*size+local);$('grid').append(b);
+ }
+ $('zoom').textContent='G'+g+' 内的 SIMD '+simd+' · 32 个槽位，点击选择线程';
+ $('lanes').replaceChildren();
+ for(let i=0;i<32;i++){
+  const b=document.createElement('button'),id=g*size+simd*32+i;b.disabled=i>=size;
+  b.textContent=b.disabled?'–':i;b.title=b.disabled?'未使用':'线程 '+id;
+  b.className=lane===i?'hit':'';b.onclick=()=>select(id);$('lanes').append(b);
+ }
+ $('trace').innerHTML='线程 <b>'+col+'</b> → G'+g+' 的组内编号 '+local+' → SIMD '+simd+' 的槽位 '+lane+'<br>'+g+' × '+size+' + '+simd+' × 32 + '+lane+' = '+col+'<br>Y['+col+'] = '+outputs[col]+'，与 CPU 一致。';
+ const assignment=Array.from({length:12},()=>[]);
+ for(let i=0;i<groups;i++)assignment[(i+offset)%12].push(i);
+ $('cores').innerHTML=assignment.map((gs,c)=>'<div class="core">核心 '+c+(gs.map(i=>'<b class="'+(i===g?'picked':'')+'">G'+i+'</b>').join('')||'<div>—</div>')+'</div>').join('');
+ $('limit').textContent='示例中有 '+Math.min(12,groups)+' 个核心分到任务';
+ $('explain').textContent=(size<32?'每个 SIMD Group 只有前 16 个槽位有效。':groups>=12?'分组数量足以覆盖 12 核，一个核心可以接手多个组。':'只有 '+groups+' 份可独立分配的工作。')+'变换分配后，逻辑线程编号与输出都不变。横杠仅表示本次示例未分配任务。';
+}
+render();
+</script>
+</html>

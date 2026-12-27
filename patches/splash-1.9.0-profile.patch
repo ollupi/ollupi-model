@@ -1,0 +1,156 @@
+diff --git a/Makefile b/Makefile
+index a0d71bf..88d39ba 100644
+--- a/Makefile
++++ b/Makefile
+@@ -407,6 +407,8 @@ $(BUILD_ID_STAMP): force-build-identity | $(ENGINE_BUILD)
+ $(BUILD_ID_HEADER): $(BUILD_ID_STAMP)
+ 	@:
+ 
++$(ENGINE_BUILD)/model/Runtime.o: ENGINE_CXXFLAGS += -DSPLASH_RUNTIME_INSTRUMENTATION=1
++
+ $(ENGINE_BUILD)/%.o: runtime/%.cpp
+ 	@mkdir -p $(dir $@)
+ 	$(RUN_CONFIGURED) $(CXX) $(ENGINE_CXXFLAGS) $(ENGINE_DEPFLAGS) -c $< -o $@
+diff --git a/runtime/LessonTrace.hpp b/runtime/LessonTrace.hpp
+new file mode 100644
+index 0000000..8abab68
+--- /dev/null
++++ b/runtime/LessonTrace.hpp
+@@ -0,0 +1,27 @@
++#pragma once
++#include "AwakeClock.hpp"
++#include <cstdio>
++#include <cstdlib>
++
++namespace splash::lesson {
++inline FILE *trace() {
++  static FILE *file = []() -> FILE * {
++    const char *path = std::getenv("OLLUPI_TRACE");
++    return path ? std::fopen(path, "wx") : nullptr;
++  }();
++  return file;
++}
++inline void record(const char *name, double a, double b, unsigned layer = 0, size_t bytes = 0) {
++  if (auto *f = trace())
++    std::fprintf(f, "%s,%.9f,%.9f,%u,%zu\n", name, a, b, layer, bytes);
++}
++struct Span {
++  const char *name;
++  unsigned layer;
++  size_t bytes;
++  double start = trace() ? awakeMilliseconds() / 1000.0 : 0;
++  ~Span() {
++    if (start) record(name, start, awakeMilliseconds() / 1000.0, layer, bytes);
++  }
++};
++}
+diff --git a/runtime/engine/Bootstrap.mm b/runtime/engine/Bootstrap.mm
+index dd309b0..b2b9c9c 100644
+--- a/runtime/engine/Bootstrap.mm
++++ b/runtime/engine/Bootstrap.mm
+@@ -1,4 +1,7 @@
+ #include "engine/Bootstrap.hpp"
++#include "model/Runtime.hpp"
++#include "model/RuntimeInstrumentation.hpp"
++#include <cstdlib>
+ #include "StderrLine.hpp"
+ 
+ #include <algorithm>
+@@ -206,6 +209,8 @@ RuntimeBootstrapReport reportForPlan(const EngineMemoryPlan &plan) {
+   // once Ready, the engine meets memory pressure between its ticks, and the
+   // backend counts each pipeline the warmups did not create.
+   resources_->backend().setOperationGuard({});
++  if (std::getenv("OLLUPI_PLAIN"))
++    model::RuntimeInstrumentation::skipDraft(dynamic_cast<model::Runtime &>(*model_), 1);
+   resources_->backend().beginServing();
+   nativeLoop_->announceReady(ready_);
+   resources_->beginServing();
+diff --git a/runtime/metal/MetalBackend.mm b/runtime/metal/MetalBackend.mm
+index c82b4cc..34805ec 100644
+--- a/runtime/metal/MetalBackend.mm
++++ b/runtime/metal/MetalBackend.mm
+@@ -1,4 +1,5 @@
+ #import "MetalBackend.hpp"
++#include "LessonTrace.hpp"
+ #include "AwakeClock.hpp"
+ #include "CommandWatchdog.hpp"
+ #include "Residency.hpp"
+@@ -973,6 +974,16 @@ void run() {
+ 
+     void finishCommand(id<MTLCommandBuffer> command) {
+         auto wallEnd = AwakeClock::now();
++        if (auto *file = lesson::trace()) {
++            auto emit = [](id<MTLCommandBuffer> b) {
++                const char *kind = [b.label isEqualToString:@"spin"] ? "spin"
++                                 : [b.label isEqualToString:@"beside"] ? "beside" : "gpu";
++                lesson::record(kind, b.GPUStartTime, b.GPUEndTime);
++            };
++            for (auto buffer : leadingCommands) emit(buffer);
++            emit(command);
++            std::fflush(file);
++        }
+         CommandTiming timing;
+         // A continued tail adds its run, not the GPU's idle time between it
+         // and the command's first buffer while the host planned the command.
+@@ -1904,6 +1915,10 @@ throw MetalBackendError(
+             [made.awake encodeWaitForEvent:steps->readyEvent value:ready];
+             released = encodeSpin(*hostStepSpin, made.awake, kHostStepWaitLoads, failEncoding);
+         }
++        if (lesson::trace()) {
++            made.awake.label = @"spin";
++            made.beside.label = @"beside";
++        }
+         made.next = [queue commandBuffer];
+         if (!made.next) failEncoding("unable to create Metal command buffer");
+         steps->steps.push_back(
+diff --git a/runtime/model/ExpertStore.cpp b/runtime/model/ExpertStore.cpp
+index 4ca0a98..4144f46 100644
+--- a/runtime/model/ExpertStore.cpp
++++ b/runtime/model/ExpertStore.cpp
+@@ -1,4 +1,5 @@
+ #include "model/ExpertStore.hpp"
++#include "LessonTrace.hpp"
+ #include "AwakeClock.hpp"
+ #include "Checked.hpp"
+ #include "StderrLine.hpp"
+@@ -652,6 +653,7 @@ const ExpertStore::Impl::Group &ExpertStore::Impl::addGroup(Reads &reads, uint32
+ void ExpertStore::Impl::readPiece(const Group &group, const Piece &piece) const {
+   const Run &run = group.runs[piece.z][piece.p];
+   const std::span<uint8_t> to{static_cast<uint8_t *>(staging.contents()) + run.at + piece.from, piece.to - piece.from};
++  lesson::Span read{"read", group.block, to.size()};
+   if (run.file) return run.file->readFile(run.offset + piece.from, to);
+   const ProjectionLayout &projection = sizes[blocks[group.block].size].layout[piece.z];
+   readRepackRows(blocks[group.block].experts.projections[piece.z],
+@@ -1468,6 +1470,7 @@ void ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLo
+   for (uint32_t round = 0; round < rounds; ++round) {
+     graph.host(
+         [impl = impl_, block, use, rows, predicted, tiles, round, rounds, routed] {
++          lesson::Span load{use == LoadUse::Prefill ? "prefill" : "decode", block, 0};
+           impl->load(block, use, rows, predicted, tiles, round, rounds, routed);
+         },
+         timed, gpu, startAhead, round ? std::function<void()>{} : beside,
+diff --git a/server/latency.py b/server/latency.py
+index 131bf65..a18c514 100644
+--- a/server/latency.py
++++ b/server/latency.py
+@@ -1,6 +1,7 @@
+ """Fixed-size latency histograms shared by HTTP preparation and token delivery."""
+ 
+ import math
++import os
+ import threading
+ import time
+ from bisect import bisect_left
+@@ -60,7 +61,11 @@ class LatencyMetrics:
+         try:
+             yield
+         finally:
+-            self.observe(stage, time.monotonic() - started)
++            ended = time.monotonic()
++            self.observe(stage, ended - started)
++            if path := os.getenv("OLLUPI_FRONT"):
++                with open(path, "a") as out:
++                    print(stage, started, ended, 0, 0, sep=",", file=out)
+ 
+     def snapshot(self):
+         with self._lock:

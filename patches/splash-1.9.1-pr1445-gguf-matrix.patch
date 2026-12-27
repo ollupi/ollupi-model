@@ -1,0 +1,45 @@
+diff --git a/runtime/metal/kernels/decode/linear_gguf_matrix.metal b/runtime/metal/kernels/decode/linear_gguf_matrix.metal
+index 96867ae..5be70ba 100644
+--- a/runtime/metal/kernels/decode/linear_gguf_matrix.metal
++++ b/runtime/metal/kernels/decode/linear_gguf_matrix.metal
+@@ -9,7 +9,7 @@
+ // partitions alone, not on the other columns or rows. Unsplit, the threadgroup stores it as the tiles do (kernels/
+ // common/gguf_tile.h): bf16, or fp32 (the plain epilogue's logits), plus the residual, bf16(v) * silu(gate) (_g, the
+ // up pass of a gate/up pair), or a hyper-connection mix's low step of v (_l); split, it stores its fp32 partials
+-// [split][row][destination column] and the last partition to arrive adds them in partition order
++// [row][destination column][split] and the last partition to arrive adds them in partition order
+ // (kernels/common/split_reduce.h).
+ #pragma clang fp reassociate(off)
+ #include "metal/abi/Gguf.h"
+@@ -61,10 +61,7 @@ inline void project(device const bfloat *input, Planes planes, device const bflo
+   const uint begin = split * groups / p.splits, end = (split + 1) * groups / p.splits;
+   const uint column0 = tile * GGUF_COLUMN_COLUMNS, destination0 = p.out_offset + column0;
+   const auto at = [&](uint row, uint column) { return ulong(row) * p.out_stride + destination0 + column; };
+-  const auto partial = [&](uint s, uint row, uint column) {
+-    return (ulong(s) * p.rows + row) * p.out_stride + destination0 + column;
+-  };
+-  float own[Fragments][kOutputs];
++  const auto partial = [&](uint row, uint column) { return partials + at(row, column) * p.splits; };
+   fused_formats()(p.format, [&](auto f) {
+     typedef decltype(f) F;
+     quant_pair_table<F>(shared.table, tid, GGUF_COLUMN_THREADS);
+@@ -84,8 +81,7 @@ inline void project(device const bfloat *input, Planes planes, device const bflo
+         if (row >= rows) continue;
+         float total = 0.0f;
+         for (uint s = 0; s < GGUF_COLUMN_SPLITS; ++s) total += shared.parts[s][row][column];
+-        own[fi][o] = total;
+-        if (p.splits > 1) partials[partial(split, r, column)] = total;
++        if (p.splits > 1) partial(r, column)[split] = total;
+         else output[at(r, column)] = gguf_epilogue<Ep, Out>(total, aux, at(r, column));
+       }
+     };
+@@ -116,8 +112,7 @@ inline void project(device const bfloat *input, Planes planes, device const bflo
+       const uint index = tid + o * GGUF_COLUMN_THREADS, row = index / GGUF_COLUMN_COLUMNS,
+                  column = index % GGUF_COLUMN_COLUMNS, r = row0 + fi * GGUF_FRAGMENT_ROWS + row;
+       if (r >= row0 + live) continue;
+-      const float total =
+-          split_sum(own[fi][o], split, p.splits, [&](uint s) { return partials[partial(s, r, column)]; });
++      const float total = split_sum(partial(r, column), p.splits);
+       output[at(r, column)] = gguf_epilogue<Ep, Out>(total, aux, at(r, column));
+     }
+   split_release(counter, tid);

@@ -1,0 +1,183 @@
+vh48 fp32 captured states: each captured state is the split's, and the command the single pass
+vh48 bf16 captured states: each captured state is the split's, and the command the split
+vh48 fp32 ALU blocks captured states: each captured state is the split's, and the command the split
+vh48 bf16 ALU blocks captured states: each captured state is the split's, and the command the split
+vh48 fp32 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh48 bf16 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh48 tokens=1: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 5.60366e-08, rows 0.415506 ulps (max|err| 5.99792e-05), state max|err| 4.31465e-08, hidden 0 ulps (0% inexact)
+vh48 tokens=37: prepare 0.65641 ulps (max|err| 1.52588e-05), beta max|err| 0, decay max|err| 8.15084e-08, rows 0.456942 ulps (max|err| 0.000120922), state max|err| 8.65374e-08, hidden 0.831169 ulps (0.000879786% inexact)
+vh48 tokens=1001: prepare 1.0535 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.50231e-08, rows 0.450669 ulps (max|err| 0.000109964), state max|err| 2.17698e-08, hidden 1.29293 ulps (0.000504053% inexact)
+vh48 tokens=2048: prepare 1.22488 ulps (max|err| 0.000976562), beta max|err| 0, decay max|err| 8.74995e-08, rows 0.459177 ulps (max|err| 0.000120631), state max|err| 3.63282e-08, hidden 1.47977 ulps (0.000572205% inexact)
+vh48 tokens=1 f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 5.60366e-08, rows 0.415506 ulps (max|err| 5.99792e-05), state max|err| 4.31465e-08, hidden 0 ulps (0% inexact)
+vh48 tokens=37 f32 norm: prepare 0.65641 ulps (max|err| 1.52588e-05), beta max|err| 0, decay max|err| 8.15084e-08, rows 0.456942 ulps (max|err| 0.000120922), state max|err| 8.65374e-08, hidden 0 ulps (0% inexact)
+vh48 tokens=1001 f32 norm: prepare 1.0535 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.50231e-08, rows 0.450669 ulps (max|err| 0.000109964), state max|err| 2.17698e-08, hidden 1.69536 ulps (0.000487793% inexact)
+vh48 tokens=2048 f32 norm: prepare 1.22488 ulps (max|err| 0.000976562), beta max|err| 0, decay max|err| 8.74995e-08, rows 0.459177 ulps (max|err| 0.000120631), state max|err| 3.63282e-08, hidden 1.39891 ulps (0.000500679% inexact)
+vh48 tokens=2048 split=1001: byte-identical to the single pass
+vh48 tokens=37 split=17: byte-identical to the single pass
+vh48 tokens=1 tiled f32 norm: byte-identical to the grouped order
+vh48 tokens=1 bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=37 tiled f32 norm: byte-identical to the grouped order
+vh48 tokens=37 bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=1001 tiled f32 norm: byte-identical to the grouped order
+vh48 tokens=1001 bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=64 ALU blocks f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 8.01524e-08, rows 0.456806 ulps (max|err| 0.000115567), state max|err| 1.23153e-07, hidden 0.790123 ulps (0.000508626% inexact)
+vh48 tokens=64 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=1001 ALU blocks f32 norm: prepare 1.0535 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.50231e-08, rows 0.450669 ulps (max|err| 0.000109964), state max|err| 3.09938e-08, hidden 1.69536 ulps (0.000487793% inexact)
+vh48 tokens=1001 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=64 accelerator blocks f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 8.01524e-08, rows 0.456806 ulps (max|err| 0.000115567), state max|err| 9.37335e-08, hidden 0.790123 ulps (0.000508626% inexact)
+vh48 tokens=64 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=1001 accelerator blocks f32 norm: prepare 1.0535 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.50231e-08, rows 0.450669 ulps (max|err| 0.000109964), state max|err| 6.54842e-08, hidden 1.69536 ulps (0.000487793% inexact)
+vh48 tokens=1001 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 mixed gates ALU blocks: 70 row counts; the state at most 1.11686 of 2^-24 from the recurrence, 2.61328 a head, 0.0133696% of the outputs not rounded right, the worst off by 0.572223 of 2^-24 of what its state row can give
+vh48 mixed gates accelerator blocks: 53 row counts; the state at most 1.62923 of 2^-24 from the recurrence, 3.36297 a head, 0.0117861% of the outputs not rounded right, the worst off by 0.796643 of 2^-24 of what its state row can give
+vh48 steady gates ALU blocks: 70 row counts; the state at most 3.51837 of 2^-24 from the recurrence, 5.6592 a head, 0.0235098% of the outputs not rounded right, the worst off by 1.16372 of 2^-24 of what its state row can give
+vh48 steady gates accelerator blocks: 53 row counts; the state at most 7.74112 of 2^-24 from the recurrence, 14.711 a head, 0.0308116% of the outputs not rounded right, the worst off by 3.35082 of 2^-24 of what its state row can give
+vh48 extreme gates ALU blocks: 70 row counts; the state at most 1.72167 of 2^-24 from the recurrence, 4.8693 a head, 0.0119929% of the outputs not rounded right, the worst off by 0.896986 of 2^-24 of what its state row can give
+vh48 extreme gates accelerator blocks: 53 row counts; the state at most 2.16101 of 2^-24 from the recurrence, 5.80907 a head, 0.00960553% of the outputs not rounded right, the worst off by 0.654103 of 2^-24 of what its state row can give
+vh48 values written over ALU blocks: 70 row counts; the state at most 607.455 of 2^-24 from the recurrence, 686.828 a head, 30.4342% of the outputs not rounded right, the worst off by 27.9767 of 2^-24 of what its state row can give
+vh48 values written over accelerator blocks: 53 row counts; the state at most 723.916 of 2^-24 from the recurrence, 1702.33 a head, 29.9207% of the outputs not rounded right, the worst off by 21.1008 of 2^-24 of what its state row can give
+vh32 fp32 captured states: each captured state is the split's, and the command the single pass
+vh32 bf16 captured states: each captured state is the split's, and the command the split
+vh32 fp32 ALU blocks captured states: each captured state is the split's, and the command the split
+vh32 bf16 ALU blocks captured states: each captured state is the split's, and the command the split
+vh32 fp32 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh32 bf16 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh32 tokens=1: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 7.06342e-08, rows 0.421027 ulps (max|err| 5.15509e-05), state max|err| 4.96733e-08, hidden 0 ulps (0% inexact)
+vh32 tokens=37: prepare 0.677249 ulps (max|err| 0.00012207), beta max|err| 0, decay max|err| 7.46072e-08, rows 0.455973 ulps (max|err| 0.000111853), state max|err| 5.94748e-08, hidden 0 ulps (0% inexact)
+vh32 tokens=1001: prepare 1.33333 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.59821e-08, rows 0.47313 ulps (max|err| 0.000242061), state max|err| 1.70972e-07, hidden 1.21905 ulps (0.000560962% inexact)
+vh32 tokens=2048: prepare 1.31959 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.63567e-08, rows 0.45647 ulps (max|err| 0.000190456), state max|err| 2.8623e-08, hidden 1.62025 ulps (0.00064373% inexact)
+vh32 tokens=1 f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 7.06342e-08, rows 0.421027 ulps (max|err| 5.15509e-05), state max|err| 4.96733e-08, hidden 0 ulps (0% inexact)
+vh32 tokens=37 f32 norm: prepare 0.677249 ulps (max|err| 0.00012207), beta max|err| 0, decay max|err| 7.46072e-08, rows 0.455973 ulps (max|err| 0.000111853), state max|err| 5.94748e-08, hidden 0.820513 ulps (0.00065984% inexact)
+vh32 tokens=1001 f32 norm: prepare 1.33333 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.59821e-08, rows 0.47313 ulps (max|err| 0.000242061), state max|err| 1.70972e-07, hidden 1.71812 ulps (0.000560962% inexact)
+vh32 tokens=2048 f32 norm: prepare 1.31959 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.63567e-08, rows 0.45647 ulps (max|err| 0.000190456), state max|err| 2.8623e-08, hidden 1.47126 ulps (0.000655651% inexact)
+vh32 tokens=2048 split=1001: byte-identical to the single pass
+vh32 tokens=37 split=17: byte-identical to the single pass
+vh32 tokens=1 tiled f32 norm: byte-identical to the grouped order
+vh32 tokens=1 bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=37 tiled f32 norm: byte-identical to the grouped order
+vh32 tokens=37 bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=1001 tiled f32 norm: byte-identical to the grouped order
+vh32 tokens=1001 bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=64 ALU blocks f32 norm: prepare 0.761905 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.06286e-08, rows 0.470756 ulps (max|err| 0.000121884), state max|err| 9.71591e-08, hidden 0.673684 ulps (0.000762939% inexact)
+vh32 tokens=64 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=1001 ALU blocks f32 norm: prepare 1.33333 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.59821e-08, rows 0.47313 ulps (max|err| 0.000242061), state max|err| 1.15869e-07, hidden 1.71812 ulps (0.000560962% inexact)
+vh32 tokens=1001 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=64 accelerator blocks f32 norm: prepare 0.761905 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.06286e-08, rows 0.470756 ulps (max|err| 0.000121884), state max|err| 1.30158e-07, hidden 0.561404 ulps (0.00038147% inexact)
+vh32 tokens=64 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=1001 accelerator blocks f32 norm: prepare 1.33333 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.59821e-08, rows 0.47313 ulps (max|err| 0.000242061), state max|err| 1.1991e-07, hidden 1.71812 ulps (0.000560962% inexact)
+vh32 tokens=1001 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 mixed gates ALU blocks: 70 row counts; the state at most 1.12493 of 2^-24 from the recurrence, 2.30613 a head, 0.0179893% of the outputs not rounded right, the worst off by 0.479299 of 2^-24 of what its state row can give
+vh32 mixed gates accelerator blocks: 42 row counts; the state at most 1.68437 of 2^-24 from the recurrence, 2.74014 a head, 0.0137329% of the outputs not rounded right, the worst off by 0.522072 of 2^-24 of what its state row can give
+vh32 steady gates ALU blocks: 70 row counts; the state at most 3.59922 of 2^-24 from the recurrence, 5.6062 a head, 0.0244141% of the outputs not rounded right, the worst off by 1.12857 of 2^-24 of what its state row can give
+vh32 steady gates accelerator blocks: 42 row counts; the state at most 7.74412 of 2^-24 from the recurrence, 13.5731 a head, 0.0310421% of the outputs not rounded right, the worst off by 2.62209 of 2^-24 of what its state row can give
+vh32 extreme gates ALU blocks: 70 row counts; the state at most 1.71689 of 2^-24 from the recurrence, 4.82331 a head, 0.0140566% of the outputs not rounded right, the worst off by 0.875394 of 2^-24 of what its state row can give
+vh32 extreme gates accelerator blocks: 42 row counts; the state at most 2.15922 of 2^-24 from the recurrence, 5.97522 a head, 0.0106812% of the outputs not rounded right, the worst off by 0.739551 of 2^-24 of what its state row can give
+vh32 values written over ALU blocks: 70 row counts; the state at most 603.274 of 2^-24 from the recurrence, 658.673 a head, 30.7361% of the outputs not rounded right, the worst off by 25.471 of 2^-24 of what its state row can give
+vh32 values written over accelerator blocks: 42 row counts; the state at most 913.632 of 2^-24 from the recurrence, 1532.94 a head, 30.2838% of the outputs not rounded right, the worst off by 19.7555 of 2^-24 of what its state row can give
+vh64 fp32 captured states: each captured state is the split's, and the command the single pass
+vh64 bf16 captured states: each captured state is the split's, and the command the split
+vh64 fp32 ALU blocks captured states: each captured state is the split's, and the command the split
+vh64 bf16 ALU blocks captured states: each captured state is the split's, and the command the split
+vh64 fp32 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh64 bf16 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh64 tokens=1: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 5.7795e-08, rows 0.430306 ulps (max|err| 6.03212e-05), state max|err| 4.9203e-08, hidden 0 ulps (0% inexact)
+vh64 tokens=37: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 7.58618e-08, rows 0.453359 ulps (max|err| 0.000119393), state max|err| 1.01445e-07, hidden 0 ulps (0% inexact)
+vh64 tokens=1001: prepare 1.16895 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 2.94017e-06, rows 0.453452 ulps (max|err| 0.00011551), state max|err| 3.69728e-08, hidden 1.55152 ulps (0.000658521% inexact)
+vh64 tokens=2048: prepare 1.40659 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.71502e-08, rows 0.456235 ulps (max|err| 0.000119875), state max|err| 3.62829e-08, hidden 1.37634 ulps (0.000596046% inexact)
+vh64 tokens=1 f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 5.7795e-08, rows 0.430306 ulps (max|err| 6.03212e-05), state max|err| 4.9203e-08, hidden 0 ulps (0% inexact)
+vh64 tokens=37 f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 7.58618e-08, rows 0.453359 ulps (max|err| 0.000119393), state max|err| 1.01445e-07, hidden 0.663212 ulps (0.00032992% inexact)
+vh64 tokens=1001 f32 norm: prepare 1.16895 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 2.94017e-06, rows 0.453452 ulps (max|err| 0.00011551), state max|err| 3.69728e-08, hidden 1.66234 ulps (0.000634131% inexact)
+vh64 tokens=2048 f32 norm: prepare 1.40659 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.71502e-08, rows 0.456235 ulps (max|err| 0.000119875), state max|err| 3.62829e-08, hidden 1.57055 ulps (0.000572205% inexact)
+vh64 tokens=2048 split=1001: byte-identical to the single pass
+vh64 tokens=37 split=17: byte-identical to the single pass
+vh64 tokens=1 tiled f32 norm: byte-identical to the grouped order
+vh64 tokens=1 bf16 state: the fp32 scan's rows and its state rounded
+vh64 tokens=37 tiled f32 norm: byte-identical to the grouped order
+vh64 tokens=37 bf16 state: the fp32 scan's rows and its state rounded
+vh64 tokens=1001 tiled f32 norm: byte-identical to the grouped order
+vh64 tokens=1001 bf16 state: the fp32 scan's rows and its state rounded
+vh64 tokens=64 ALU blocks f32 norm: prepare 0.927536 ulps (max|err| 0.000976562), beta max|err| 0, decay max|err| 7.51278e-08, rows 0.465942 ulps (max|err| 0.000121609), state max|err| 7.19114e-08, hidden 0 ulps (0% inexact)
+vh64 tokens=64 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh64 tokens=1001 ALU blocks f32 norm: prepare 1.16895 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 2.94017e-06, rows 0.453452 ulps (max|err| 0.00011551), state max|err| 2.26318e-08, hidden 1.66234 ulps (0.000621937% inexact)
+vh64 tokens=1001 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh64 tokens=64 accelerator blocks f32 norm: prepare 0.927536 ulps (max|err| 0.000976562), beta max|err| 0, decay max|err| 7.51278e-08, rows 0.465942 ulps (max|err| 0.000121609), state max|err| 1.94991e-07, hidden 0 ulps (0% inexact)
+vh64 tokens=64 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh64 tokens=1001 accelerator blocks f32 norm: prepare 1.16895 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 2.94017e-06, rows 0.453452 ulps (max|err| 0.00011551), state max|err| 6.74678e-08, hidden 1.66234 ulps (0.000621937% inexact)
+vh64 tokens=1001 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh64 mixed gates ALU blocks: 70 row counts; the state at most 1.06897 of 2^-24 from the recurrence, 2.41236 a head, 0.0133168% of the outputs not rounded right, the worst off by 0.470486 of 2^-24 of what its state row can give
+vh64 mixed gates accelerator blocks: 59 row counts; the state at most 1.57446 of 2^-24 from the recurrence, 3.23585 a head, 0.0125461% of the outputs not rounded right, the worst off by 0.432495 of 2^-24 of what its state row can give
+vh64 steady gates ALU blocks: 70 row counts; the state at most 3.62927 of 2^-24 from the recurrence, 5.74399 a head, 0.0227034% of the outputs not rounded right, the worst off by 1.36254 of 2^-24 of what its state row can give
+vh64 steady gates accelerator blocks: 59 row counts; the state at most 8.02911 of 2^-24 from the recurrence, 15.1837 a head, 0.0325859% of the outputs not rounded right, the worst off by 4.09947 of 2^-24 of what its state row can give
+vh64 extreme gates ALU blocks: 70 row counts; the state at most 1.75016 of 2^-24 from the recurrence, 4.9931 a head, 0.0172741% of the outputs not rounded right, the worst off by 0.97948 of 2^-24 of what its state row can give
+vh64 extreme gates accelerator blocks: 59 row counts; the state at most 2.22342 of 2^-24 from the recurrence, 5.98265 a head, 0.00915527% of the outputs not rounded right, the worst off by 1.03629 of 2^-24 of what its state row can give
+vh64 values written over ALU blocks: 70 row counts; the state at most 604.724 of 2^-24 from the recurrence, 655.315 a head, 30.5008% of the outputs not rounded right, the worst off by 26.4407 of 2^-24 of what its state row can give
+vh64 values written over accelerator blocks: 59 row counts; the state at most 782.785 of 2^-24 from the recurrence, 1543.83 a head, 29.8331% of the outputs not rounded right, the worst off by 18.151 of 2^-24 of what its state row can give
+vh48 fp32 captured states: each captured state is the split's, and the command the single pass
+vh48 bf16 captured states: each captured state is the split's, and the command the split
+vh48 fp32 ALU blocks captured states: each captured state is the split's, and the command the split
+vh48 bf16 ALU blocks captured states: each captured state is the split's, and the command the split
+vh48 fp32 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh48 bf16 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh48 tokens=1 f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 5.60366e-08, rows 0.415506 ulps (max|err| 5.99792e-05), state max|err| 4.31465e-08, hidden 0 ulps (0% inexact)
+vh48 tokens=37 f32 norm: prepare 0.65641 ulps (max|err| 1.52588e-05), beta max|err| 0, decay max|err| 8.15084e-08, rows 0.456942 ulps (max|err| 0.000120922), state max|err| 8.65374e-08, hidden 0 ulps (0% inexact)
+vh48 tokens=1001 f32 norm: prepare 1.0535 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.50231e-08, rows 0.450669 ulps (max|err| 0.000109964), state max|err| 2.17698e-08, hidden 1.26733 ulps (0.000552833% inexact)
+vh48 tokens=2048 f32 norm: prepare 1.22488 ulps (max|err| 0.000976562), beta max|err| 0, decay max|err| 8.74995e-08, rows 0.459177 ulps (max|err| 0.000120631), state max|err| 3.63282e-08, hidden 1.37634 ulps (0.000524521% inexact)
+vh48 tokens=2048 split=1001: byte-identical to the single pass
+vh48 tokens=37 split=17: byte-identical to the single pass
+vh48 tokens=1 tiled f32 norm: byte-identical to the grouped order
+vh48 tokens=1 bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=37 tiled f32 norm: byte-identical to the grouped order
+vh48 tokens=37 bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=1001 tiled f32 norm: byte-identical to the grouped order
+vh48 tokens=1001 bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=64 ALU blocks f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 8.01524e-08, rows 0.456806 ulps (max|err| 0.000115567), state max|err| 1.23153e-07, hidden 0.992248 ulps (0.000508626% inexact)
+vh48 tokens=64 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=1001 ALU blocks f32 norm: prepare 1.0535 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.50231e-08, rows 0.450669 ulps (max|err| 0.000109964), state max|err| 3.09938e-08, hidden 1.26733 ulps (0.000552833% inexact)
+vh48 tokens=1001 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=64 accelerator blocks f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 8.01524e-08, rows 0.456806 ulps (max|err| 0.000115567), state max|err| 9.37335e-08, hidden 0.992248 ulps (0.000508626% inexact)
+vh48 tokens=64 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 tokens=1001 accelerator blocks f32 norm: prepare 1.0535 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.50231e-08, rows 0.450669 ulps (max|err| 0.000109964), state max|err| 6.54842e-08, hidden 1.26733 ulps (0.000552833% inexact)
+vh48 tokens=1001 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh48 mixed gates ALU blocks: 70 row counts; the state at most 1.11686 of 2^-24 from the recurrence, 2.61328 a head, 0.0133696% of the outputs not rounded right, the worst off by 0.572223 of 2^-24 of what its state row can give
+vh48 mixed gates accelerator blocks: 53 row counts; the state at most 1.62923 of 2^-24 from the recurrence, 3.36297 a head, 0.0117861% of the outputs not rounded right, the worst off by 0.796643 of 2^-24 of what its state row can give
+vh48 steady gates ALU blocks: 70 row counts; the state at most 3.51837 of 2^-24 from the recurrence, 5.6592 a head, 0.0235098% of the outputs not rounded right, the worst off by 1.16372 of 2^-24 of what its state row can give
+vh48 steady gates accelerator blocks: 53 row counts; the state at most 7.74112 of 2^-24 from the recurrence, 14.711 a head, 0.0308116% of the outputs not rounded right, the worst off by 3.35082 of 2^-24 of what its state row can give
+vh48 extreme gates ALU blocks: 70 row counts; the state at most 1.72167 of 2^-24 from the recurrence, 4.8693 a head, 0.0119929% of the outputs not rounded right, the worst off by 0.896986 of 2^-24 of what its state row can give
+vh48 extreme gates accelerator blocks: 53 row counts; the state at most 2.16101 of 2^-24 from the recurrence, 5.80907 a head, 0.00960553% of the outputs not rounded right, the worst off by 0.654103 of 2^-24 of what its state row can give
+vh48 values written over ALU blocks: 70 row counts; the state at most 607.455 of 2^-24 from the recurrence, 686.828 a head, 30.4342% of the outputs not rounded right, the worst off by 27.9767 of 2^-24 of what its state row can give
+vh48 values written over accelerator blocks: 53 row counts; the state at most 723.916 of 2^-24 from the recurrence, 1702.33 a head, 29.9207% of the outputs not rounded right, the worst off by 21.1008 of 2^-24 of what its state row can give
+vh32 fp32 captured states: each captured state is the split's, and the command the single pass
+vh32 bf16 captured states: each captured state is the split's, and the command the split
+vh32 fp32 ALU blocks captured states: each captured state is the split's, and the command the split
+vh32 bf16 ALU blocks captured states: each captured state is the split's, and the command the split
+vh32 fp32 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh32 bf16 accelerator blocks captured states: each captured state is the split's, and the command the split
+vh32 tokens=1 f32 norm: prepare 0 ulps (max|err| 0), beta max|err| 0, decay max|err| 7.06342e-08, rows 0.421027 ulps (max|err| 5.15509e-05), state max|err| 4.96733e-08, hidden 0 ulps (0% inexact)
+vh32 tokens=37 f32 norm: prepare 0.677249 ulps (max|err| 0.00012207), beta max|err| 0, decay max|err| 7.46072e-08, rows 0.455973 ulps (max|err| 0.000111853), state max|err| 5.94748e-08, hidden 0.744186 ulps (0.00065984% inexact)
+vh32 tokens=1001 f32 norm: prepare 1.33333 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.59821e-08, rows 0.47313 ulps (max|err| 0.000242061), state max|err| 1.70972e-07, hidden 1.46286 ulps (0.000560962% inexact)
+vh32 tokens=2048 f32 norm: prepare 1.31959 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.63567e-08, rows 0.45647 ulps (max|err| 0.000190456), state max|err| 2.8623e-08, hidden 1.63057 ulps (0.000655651% inexact)
+vh32 tokens=2048 split=1001: byte-identical to the single pass
+vh32 tokens=37 split=17: byte-identical to the single pass
+vh32 tokens=1 tiled f32 norm: byte-identical to the grouped order
+vh32 tokens=1 bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=37 tiled f32 norm: byte-identical to the grouped order
+vh32 tokens=37 bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=1001 tiled f32 norm: byte-identical to the grouped order
+vh32 tokens=1001 bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=64 ALU blocks f32 norm: prepare 0.761905 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.06286e-08, rows 0.470756 ulps (max|err| 0.000121884), state max|err| 9.71591e-08, hidden 1.47977 ulps (0.000762939% inexact)
+vh32 tokens=64 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=1001 ALU blocks f32 norm: prepare 1.33333 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.59821e-08, rows 0.47313 ulps (max|err| 0.000242061), state max|err| 1.15869e-07, hidden 1.46286 ulps (0.000560962% inexact)
+vh32 tokens=1001 ALU blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=64 accelerator blocks f32 norm: prepare 0.761905 ulps (max|err| 0.000488281), beta max|err| 0, decay max|err| 8.06286e-08, rows 0.470756 ulps (max|err| 0.000121884), state max|err| 1.30158e-07, hidden 0.600939 ulps (0.00038147% inexact)
+vh32 tokens=64 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 tokens=1001 accelerator blocks f32 norm: prepare 1.33333 ulps (max|err| 0.00195312), beta max|err| 0, decay max|err| 8.59821e-08, rows 0.47313 ulps (max|err| 0.000242061), state max|err| 1.1991e-07, hidden 1.46286 ulps (0.000560962% inexact)
+vh32 tokens=1001 accelerator blocks bf16 state: the fp32 scan's rows and its state rounded
+vh32 mixed gates ALU blocks: 70 row counts; the state at most 1.12493 of 2^-24 from the recurrence, 2.30613 a head, 0.0179893% of the outputs not rounded right, the worst off by 0.479299 of 2^-24 of what its state row can give
+vh32 mixed gates accelerator blocks: 42 row counts; the state at most 1.68437 of 2^-24 from the recurrence, 2.74014 a head, 0.0137329% of the outputs not rounded right, the worst off by 0.522072 of 2^-24 of what its state row can give
+vh32 steady gates ALU blocks: 70 row counts; the state at most 3.59922 of 2^-24 from the recurrence, 5.6062 a head, 0.0244141% of the outputs not rounded right, the worst off by 1.12857 of 2^-24 of what its state row can give
+vh32 steady gates accelerator blocks: 42 row counts; the state at most 7.74412 of 2^-24 from the recurrence, 13.5731 a head, 0.0310421% of the outputs not rounded right, the worst off by 2.62209 of 2^-24 of what its state row can give
+vh32 extreme gates ALU blocks: 70 row counts; the state at most 1.71689 of 2^-24 from the recurrence, 4.82331 a head, 0.0140566% of the outputs not rounded right, the worst off by 0.875394 of 2^-24 of what its state row can give
+vh32 extreme gates accelerator blocks: 42 row counts; the state at most 2.15922 of 2^-24 from the recurrence, 5.97522 a head, 0.0106812% of the outputs not rounded right, the worst off by 0.739551 of 2^-24 of what its state row can give
+vh32 values written over ALU blocks: 70 row counts; the state at most 603.274 of 2^-24 from the recurrence, 658.673 a head, 30.7361% of the outputs not rounded right, the worst off by 25.471 of 2^-24 of what its state row can give
+vh32 values written over accelerator blocks: 42 row counts; the state at most 913.632 of 2^-24 from the recurrence, 1532.94 a head, 30.2838% of the outputs not rounded right, the worst off by 19.7555 of 2^-24 of what its state row can give
+gdn_metal_test passed

@@ -1,0 +1,407 @@
+[
+  {
+    "length": 512,
+    "attended": 512,
+    "target_gguf_bytes": 35634471424,
+    "groups": {
+      "lora": {
+        "read": 2347010,
+        "write": 0,
+        "flops": 2347010
+      },
+      "attention": {
+        "read": 294937600,
+        "write": 0,
+        "flops": 550502400
+      },
+      "gdn": {
+        "read": 1075712640,
+        "write": 0,
+        "flops": 2023096320
+      },
+      "routed": {
+        "read": 670040064,
+        "write": 0,
+        "flops": 2013265920
+      },
+      "shared_router": {
+        "read": 217907200,
+        "write": 0,
+        "flops": 293765120
+      },
+      "hyper": {
+        "read": 374112256,
+        "write": 0,
+        "flops": 684720128
+      },
+      "head": {
+        "read": 421150720,
+        "write": 0,
+        "flops": 1017118720
+      },
+      "lookup": {
+        "read": 2304,
+        "write": 0,
+        "flops": 0
+      },
+      "ple": {
+        "read": 42172416,
+        "write": 0,
+        "flops": 42008576
+      },
+      "gdn_state": {
+        "read": 62914560,
+        "write": 62914560,
+        "flops": 188743680
+      },
+      "gdn_history": {
+        "read": 1474560,
+        "write": 1474560,
+        "flops": 0
+      },
+      "kv_attention": {
+        "read": 2949120,
+        "write": 5760,
+        "flops": 83886080
+      },
+      "qsa_index_write": {
+        "read": 0,
+        "write": 2560,
+        "flops": 0
+      }
+    },
+    "read": 3165720450,
+    "write": 64397440,
+    "flops": 6899453954,
+    "traffic": 3230117890,
+    "bandwidth_GB_s": 170,
+    "tokens_s": 52.62965804631979
+  },
+  {
+    "length": 2048,
+    "attended": 2048,
+    "target_gguf_bytes": 35634471424,
+    "groups": {
+      "lora": {
+        "read": 2347010,
+        "write": 0,
+        "flops": 2347010
+      },
+      "attention": {
+        "read": 294937600,
+        "write": 0,
+        "flops": 550502400
+      },
+      "gdn": {
+        "read": 1075712640,
+        "write": 0,
+        "flops": 2023096320
+      },
+      "routed": {
+        "read": 670040064,
+        "write": 0,
+        "flops": 2013265920
+      },
+      "shared_router": {
+        "read": 217907200,
+        "write": 0,
+        "flops": 293765120
+      },
+      "hyper": {
+        "read": 374112256,
+        "write": 0,
+        "flops": 684720128
+      },
+      "head": {
+        "read": 421150720,
+        "write": 0,
+        "flops": 1017118720
+      },
+      "lookup": {
+        "read": 2304,
+        "write": 0,
+        "flops": 0
+      },
+      "ple": {
+        "read": 42172416,
+        "write": 0,
+        "flops": 42008576
+      },
+      "gdn_state": {
+        "read": 62914560,
+        "write": 62914560,
+        "flops": 188743680
+      },
+      "gdn_history": {
+        "read": 1474560,
+        "write": 1474560,
+        "flops": 0
+      },
+      "kv_attention": {
+        "read": 11796480,
+        "write": 5760,
+        "flops": 335544320
+      },
+      "qsa_index_write": {
+        "read": 0,
+        "write": 2560,
+        "flops": 0
+      }
+    },
+    "read": 3174567810,
+    "write": 64397440,
+    "flops": 7151112194,
+    "traffic": 3238965250,
+    "bandwidth_GB_s": 170,
+    "tokens_s": 52.485898081185034
+  },
+  {
+    "length": 8192,
+    "attended": 2048,
+    "target_gguf_bytes": 35634471424,
+    "groups": {
+      "lora": {
+        "read": 2347010,
+        "write": 0,
+        "flops": 2347010
+      },
+      "attention": {
+        "read": 315914240,
+        "write": 0,
+        "flops": 571473920
+      },
+      "gdn": {
+        "read": 1075712640,
+        "write": 0,
+        "flops": 2023096320
+      },
+      "routed": {
+        "read": 670040064,
+        "write": 0,
+        "flops": 2013265920
+      },
+      "shared_router": {
+        "read": 217907200,
+        "write": 0,
+        "flops": 293765120
+      },
+      "hyper": {
+        "read": 374112256,
+        "write": 0,
+        "flops": 684720128
+      },
+      "head": {
+        "read": 421150720,
+        "write": 0,
+        "flops": 1017118720
+      },
+      "lookup": {
+        "read": 2304,
+        "write": 0,
+        "flops": 0
+      },
+      "ple": {
+        "read": 42172416,
+        "write": 0,
+        "flops": 42008576
+      },
+      "gdn_state": {
+        "read": 62914560,
+        "write": 62914560,
+        "flops": 188743680
+      },
+      "gdn_history": {
+        "read": 1474560,
+        "write": 1474560,
+        "flops": 0
+      },
+      "kv_attention": {
+        "read": 11796480,
+        "write": 5760,
+        "flops": 335544320
+      },
+      "qsa_scores": {
+        "read": 5242880,
+        "write": 0,
+        "flops": 20971520
+      },
+      "qsa_index_write": {
+        "read": 0,
+        "write": 2560,
+        "flops": 0
+      }
+    },
+    "read": 3200787330,
+    "write": 64397440,
+    "flops": 7193055234,
+    "traffic": 3265184770,
+    "bandwidth_GB_s": 170,
+    "tokens_s": 52.06443493242191
+  },
+  {
+    "length": 32768,
+    "attended": 2048,
+    "target_gguf_bytes": 35634471424,
+    "groups": {
+      "lora": {
+        "read": 2347010,
+        "write": 0,
+        "flops": 2347010
+      },
+      "attention": {
+        "read": 315914240,
+        "write": 0,
+        "flops": 571473920
+      },
+      "gdn": {
+        "read": 1075712640,
+        "write": 0,
+        "flops": 2023096320
+      },
+      "routed": {
+        "read": 670040064,
+        "write": 0,
+        "flops": 2013265920
+      },
+      "shared_router": {
+        "read": 217907200,
+        "write": 0,
+        "flops": 293765120
+      },
+      "hyper": {
+        "read": 374112256,
+        "write": 0,
+        "flops": 684720128
+      },
+      "head": {
+        "read": 421150720,
+        "write": 0,
+        "flops": 1017118720
+      },
+      "lookup": {
+        "read": 2304,
+        "write": 0,
+        "flops": 0
+      },
+      "ple": {
+        "read": 42172416,
+        "write": 0,
+        "flops": 42008576
+      },
+      "gdn_state": {
+        "read": 62914560,
+        "write": 62914560,
+        "flops": 188743680
+      },
+      "gdn_history": {
+        "read": 1474560,
+        "write": 1474560,
+        "flops": 0
+      },
+      "kv_attention": {
+        "read": 11796480,
+        "write": 5760,
+        "flops": 335544320
+      },
+      "qsa_scores": {
+        "read": 20971520,
+        "write": 0,
+        "flops": 83886080
+      },
+      "qsa_index_write": {
+        "read": 0,
+        "write": 2560,
+        "flops": 0
+      }
+    },
+    "read": 3216515970,
+    "write": 64397440,
+    "flops": 7255969794,
+    "traffic": 3280913410,
+    "bandwidth_GB_s": 170,
+    "tokens_s": 51.814838965835435
+  },
+  {
+    "length": 131072,
+    "attended": 2048,
+    "target_gguf_bytes": 35634471424,
+    "groups": {
+      "lora": {
+        "read": 2347010,
+        "write": 0,
+        "flops": 2347010
+      },
+      "attention": {
+        "read": 315914240,
+        "write": 0,
+        "flops": 571473920
+      },
+      "gdn": {
+        "read": 1075712640,
+        "write": 0,
+        "flops": 2023096320
+      },
+      "routed": {
+        "read": 670040064,
+        "write": 0,
+        "flops": 2013265920
+      },
+      "shared_router": {
+        "read": 217907200,
+        "write": 0,
+        "flops": 293765120
+      },
+      "hyper": {
+        "read": 374112256,
+        "write": 0,
+        "flops": 684720128
+      },
+      "head": {
+        "read": 421150720,
+        "write": 0,
+        "flops": 1017118720
+      },
+      "lookup": {
+        "read": 2304,
+        "write": 0,
+        "flops": 0
+      },
+      "ple": {
+        "read": 42172416,
+        "write": 0,
+        "flops": 42008576
+      },
+      "gdn_state": {
+        "read": 62914560,
+        "write": 62914560,
+        "flops": 188743680
+      },
+      "gdn_history": {
+        "read": 1474560,
+        "write": 1474560,
+        "flops": 0
+      },
+      "kv_attention": {
+        "read": 11796480,
+        "write": 5760,
+        "flops": 335544320
+      },
+      "qsa_scores": {
+        "read": 83886080,
+        "write": 0,
+        "flops": 335544320
+      },
+      "qsa_index_write": {
+        "read": 0,
+        "write": 2560,
+        "flops": 0
+      }
+    },
+    "read": 3279430530,
+    "write": 64397440,
+    "flops": 7507628034,
+    "traffic": 3343827970,
+    "bandwidth_GB_s": 170,
+    "tokens_s": 50.83993600304743
+  }
+]

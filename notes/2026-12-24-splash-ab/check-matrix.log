@@ -1,0 +1,19 @@
+hyper norm: the streams kernels' rows and weights close to the loaded kernel's at hidden 2048 ok
+hyper norm: groups of one and two rows' rows and weights bit for bit each other's at hidden 2048 ok
+hyper norm without injection: normalized rows bit for bit the injecting mix's at hidden 2048 ok
+hyper norm: the streams kernels leave their counters at zero at hidden 2048 ok
+hyper norm combining the block output: streams, rows and weights bit for bit the combine and norm apart at hidden 2048 ok
+hyper norm combining the block output: the loaded kernel close to the streams kernels at hidden 2048 ok
+hyper norm combining the block output: counters at zero at hidden 2048 ok
+hyper norm: the streams kernels' rows and weights close to the loaded kernel's at hidden 2560 ok
+hyper norm: groups of one and two rows' rows and weights bit for bit each other's at hidden 2560 ok
+hyper norm without injection: normalized rows bit for bit the injecting mix's at hidden 2560 ok
+hyper norm: the streams kernels leave their counters at zero at hidden 2560 ok
+hyper norm combining the block output: streams, rows and weights bit for bit the combine and norm apart at hidden 2560 ok
+hyper norm combining the block output: the loaded kernel close to the streams kernels at hidden 2560 ok
+hyper norm combining the block output: counters at zero at hidden 2560 ok
+hyper low applied by the down projection: rows bit for bit the low step apart, 664 plans ok
+hyper mix: a decode step of 129 to 512 rows mixes in its up projection's dispatch, Apple9's staged one of up to 160 rows apart ok
+hyper mix fused into the up projection: rows bit for bit the mix apart, 468 plans, 192 on the prefill tile ok
+vectorized MoE combine: bit for bit scalar moe_combine, 12 cases ok
+Qwen4 kernel tests PASS

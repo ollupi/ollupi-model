@@ -1,0 +1,30 @@
+base
+Apple M6 (GPU family 11, 12 cores, probed 161.9 GB/s): q80 256x8192 low, 181 weight copies of 2.2 MB, median ms of 40 rounds:
+  R4 | matrix S1 0.0175 (0.0168-0.0180) | matrix S1 +apart 0.0180 (0.0175-0.0190) | matrix S2* 0.0183 (0.0172-0.0189) | matrix S2 +apart 0.0187 (0.0179-0.0193) | matrix S16 0.0194 (0.0188-0.0199) | matrix S16 +apart 0.0200 (0.0191-0.0204)
+  R8 | matrix S1 0.0176 (0.0169-0.0186) | matrix S1 +apart 0.0184 (0.0176-0.0190) | matrix S2* 0.0181 (0.0173-0.0189) | matrix S2 +apart 0.0191 (0.0182-0.0195) | matrix S16 0.0194 (0.0189-0.0204) | matrix S16 +apart 0.0208 (0.0199-0.0212)
+  R16 | matrix S1 0.0173 (0.0166-0.0181) | matrix S1 +apart 0.0186 (0.0177-0.0191) | matrix S2* 0.0183 (0.0176-0.0189) | matrix S2 +apart 0.0190 (0.0184-0.0195) | matrix S16 0.0238 (0.0231-0.0242) | matrix S16 +apart 0.0241 (0.0236-0.0247)
+1445
+Apple M6 (GPU family 11, 12 cores, probed 161.9 GB/s): q80 256x8192 low, 181 weight copies of 2.2 MB, median ms of 40 rounds:
+  R4 | matrix S1 0.0193 (0.0186-0.0200) | matrix S1 +apart 0.0198 (0.0193-0.0210) | matrix S2* 0.0192 (0.0186-0.0196) | matrix S2 +apart 0.0198 (0.0193-0.0209) | matrix S16 0.0209 (0.0201-0.0215) | matrix S16 +apart 0.0212 (0.0206-0.0220)
+  R8 | matrix S1 0.0190 (0.0184-0.0199) | matrix S1 +apart 0.0197 (0.0192-0.0205) | matrix S2* 0.0190 (0.0185-0.0194) | matrix S2 +apart 0.0202 (0.0195-0.0210) | matrix S16 0.0211 (0.0206-0.0217) | matrix S16 +apart 0.0221 (0.0217-0.0229)
+  R16 | matrix S1 0.0189 (0.0184-0.0197) | matrix S1 +apart 0.0197 (0.0193-0.0204) | matrix S2* 0.0193 (0.0189-0.0200) | matrix S2 +apart 0.0199 (0.0196-0.0202) | matrix S16 0.0247 (0.0242-0.0256) | matrix S16 +apart 0.0255 (0.0250-0.0264)
+matrix
+Apple M6 (GPU family 11, 12 cores, probed 161.9 GB/s): q80 256x8192 low, 181 weight copies of 2.2 MB, median ms of 40 rounds:
+  R4 | matrix S1 0.0195 (0.0187-0.0201) | matrix S1 +apart 0.0199 (0.0194-0.0209) | matrix S2* 0.0196 (0.0187-0.0210) | matrix S2 +apart 0.0205 (0.0199-0.0215) | matrix S16 0.0199 (0.0191-0.0210) | matrix S16 +apart 0.0204 (0.0197-0.0218)
+  R8 | matrix S1 0.0194 (0.0187-0.0204) | matrix S1 +apart 0.0198 (0.0194-0.0212) | matrix S2* 0.0196 (0.0191-0.0205) | matrix S2 +apart 0.0205 (0.0198-0.0210) | matrix S16 0.0205 (0.0197-0.0211) | matrix S16 +apart 0.0207 (0.0203-0.0215)
+  R16 | matrix S1 0.0193 (0.0188-0.0203) | matrix S1 +apart 0.0201 (0.0195-0.0212) | matrix S2* 0.0201 (0.0196-0.0212) | matrix S2 +apart 0.0210 (0.0200-0.0220) | matrix S16 0.0226 (0.0222-0.0230) | matrix S16 +apart 0.0233 (0.0229-0.0241)
+matrix
+Apple M6 (GPU family 11, 12 cores, probed 161.9 GB/s): q80 256x8192 low, 181 weight copies of 2.2 MB, median ms of 40 rounds:
+  R4 | matrix S1 0.0185 (0.0181-0.0195) | matrix S1 +apart 0.0196 (0.0188-0.0203) | matrix S2* 0.0192 (0.0185-0.0203) | matrix S2 +apart 0.0199 (0.0192-0.0209) | matrix S16 0.0193 (0.0186-0.0199) | matrix S16 +apart 0.0197 (0.0191-0.0204)
+  R8 | matrix S1 0.0187 (0.0182-0.0193) | matrix S1 +apart 0.0195 (0.0189-0.0203) | matrix S2* 0.0190 (0.0185-0.0202) | matrix S2 +apart 0.0202 (0.0192-0.0211) | matrix S16 0.0195 (0.0192-0.0200) | matrix S16 +apart 0.0201 (0.0199-0.0210)
+  R16 | matrix S1 0.0184 (0.0183-0.0192) | matrix S1 +apart 0.0196 (0.0190-0.0207) | matrix S2* 0.0196 (0.0189-0.0206) | matrix S2 +apart 0.0206 (0.0199-0.0218) | matrix S16 0.0224 (0.0219-0.0232) | matrix S16 +apart 0.0228 (0.0224-0.0237)
+1445
+Apple M6 (GPU family 11, 12 cores, probed 161.9 GB/s): q80 256x8192 low, 181 weight copies of 2.2 MB, median ms of 40 rounds:
+  R4 | matrix S1 0.0182 (0.0172-0.0188) | matrix S1 +apart 0.0187 (0.0181-0.0192) | matrix S2* 0.0182 (0.0175-0.0191) | matrix S2 +apart 0.0189 (0.0182-0.0197) | matrix S16 0.0195 (0.0191-0.0204) | matrix S16 +apart 0.0203 (0.0198-0.0208)
+  R8 | matrix S1 0.0179 (0.0173-0.0190) | matrix S1 +apart 0.0189 (0.0183-0.0193) | matrix S2* 0.0186 (0.0175-0.0190) | matrix S2 +apart 0.0192 (0.0185-0.0196) | matrix S16 0.0204 (0.0198-0.0216) | matrix S16 +apart 0.0210 (0.0204-0.0222)
+  R16 | matrix S1 0.0180 (0.0173-0.0192) | matrix S1 +apart 0.0188 (0.0181-0.0198) | matrix S2* 0.0187 (0.0179-0.0198) | matrix S2 +apart 0.0192 (0.0187-0.0197) | matrix S16 0.0244 (0.0237-0.0249) | matrix S16 +apart 0.0248 (0.0241-0.0256)
+base
+Apple M6 (GPU family 11, 12 cores, probed 161.9 GB/s): q80 256x8192 low, 181 weight copies of 2.2 MB, median ms of 40 rounds:
+  R4 | matrix S1 0.0165 (0.0164-0.0170) | matrix S1 +apart 0.0177 (0.0171-0.0183) | matrix S2* 0.0169 (0.0168-0.0173) | matrix S2 +apart 0.0179 (0.0176-0.0186) | matrix S16 0.0185 (0.0184-0.0188) | matrix S16 +apart 0.0192 (0.0190-0.0199)
+  R8 | matrix S1 0.0165 (0.0164-0.0168) | matrix S1 +apart 0.0177 (0.0172-0.0182) | matrix S2* 0.0168 (0.0167-0.0172) | matrix S2 +apart 0.0177 (0.0176-0.0179) | matrix S16 0.0192 (0.0190-0.0200) | matrix S16 +apart 0.0198 (0.0197-0.0200)
+  R16 | matrix S1 0.0166 (0.0165-0.0172) | matrix S1 +apart 0.0176 (0.0173-0.0178) | matrix S2* 0.0172 (0.0171-0.0177) | matrix S2 +apart 0.0181 (0.0179-0.0190) | matrix S16 0.0232 (0.0229-0.0239) | matrix S16 +apart 0.0236 (0.0234-0.0239)

@@ -1,0 +1,530 @@
+diff --git a/dev/benchmarks/teacher_logits.mm b/dev/benchmarks/teacher_logits.mm
+index 856e527f..e0376884 100644
+--- a/dev/benchmarks/teacher_logits.mm
++++ b/dev/benchmarks/teacher_logits.mm
+@@ -79,6 +79,7 @@
+ #include <variant>
+ #include <vector>
+ 
++#include "Q8Experiment.hpp"
+ using namespace splash;
+ using namespace splash::engine;
+ 
+@@ -407,9 +408,16 @@ MemoryGovernor governor(backend, backend.capabilities().recommendedMaxWorkingSet
+         }
+       }
+       model::RuntimeInstrumentation::replaceCapturedRows(executor, replacedRows);
+-      for (size_t index = 0; index < windows.size(); ++index)
+-        runWindow(executor, tokens, windows[index], index + 1, pageTable, windowTables, vocabulary, argv[4],
+-                  captures ? rowWidth : 0, draft);
++      for (size_t index = 0; index < windows.size(); ++index) {
++        for (unsigned m = 0; m <= unsigned(std::getenv("Q8_COMPARE") != nullptr); ++m) {
++          q8ab::mode = m;
++          q8ab::column = q8ab::matrix = q8ab::changed = q8ab::gathers = q8ab::other = 0;
++          runWindow(executor, tokens, windows[index], 2 * index + m + 1, pageTable, windowTables, vocabulary,
++                    std::string(argv[4]) + (m ? "-packed" : ""), captures ? rowWidth : 0, draft);
++          std::printf("mode=%u column=%u matrix=%u embed=%u changed=%u other=%u\n", m, q8ab::column.load(),
++                      q8ab::matrix.load(), q8ab::gathers.load(), q8ab::changed.load(), q8ab::other.load());
++        }
++      }
+       return 0;
+     } catch (const std::exception &error) {
+       std::cerr << "teacher-logits: " << error.what() << '\n';
+diff --git a/runtime/Q8Experiment.hpp b/runtime/Q8Experiment.hpp
+new file mode 100644
+index 00000000..9ca60feb
+--- /dev/null
++++ b/runtime/Q8Experiment.hpp
+@@ -0,0 +1,132 @@
++#pragma once
++// Single model, one request at a time, immutable weights, no idle release.
++// Both layouts stay allocated for A/B. Never use this cache in a long-lived service.
++#include "metal/CommandGraph.hpp"
++#include "metal/abi/Gguf.h"
++#include <atomic>
++#include <bit>
++#include <cstdlib>
++#include <stdexcept>
++#include <cstdio>
++#include <cstring>
++#include <mutex>
++#include <unordered_map>
++
++namespace splash::q8ab {
++using namespace metal;
++inline std::atomic<MetalBackend*> backend{nullptr};
++inline std::atomic<unsigned> mode{0}, column{0}, matrix{0}, gathers{0}, changed{0}, other{0};
++inline void request(uint64_t id) {
++    const char *path=std::getenv("Q8_MODE_FILE");
++    if (!path) return;
++    FILE *f=std::fopen(path,"r");
++    if (!f) throw std::runtime_error("cannot open local Q8 mode file");
++    int m=std::fgetc(f)-'0';
++    std::fclose(f);
++    if (m<0 || m>2) throw std::runtime_error("invalid Q8 experiment mode");
++    std::fprintf(stderr,"Q8RUN id=%llu mode=%d prev_col=%u prev_mat=%u prev_embed=%u prev_changed=%u prev_other=%u\n",
++       (unsigned long long)id,m,column.exchange(0),matrix.exchange(0),gathers.exchange(0),changed.exchange(0),other.exchange(0));
++    mode.store(m);
++}
++
++struct Pack { MetalBuffer ids, dict; };
++inline Pack pack(const MetalBuffer &input, bool col, bool embed) {
++    const auto *v=static_cast<const uint16_t*>(input.contents());
++    if (!v || !backend.load()) throw std::runtime_error("Q8 missing shared weights");
++    const unsigned stride=embed?17:1;
++    const uint32_t n=input.sizeBytes()/(2*stride);
++    if (!n || n%512 || n*2ull*stride!=input.sizeBytes()) throw std::runtime_error("Q8 invalid weight size");
++    static std::mutex lock;
++    static std::unordered_map<const void*,std::unordered_map<unsigned,Pack>> cache[3];
++    std::lock_guard guard(lock);
++    auto &map=cache[embed?2:col?1:0][v];
++    if (auto it=map.find(n);it!=map.end()) {
++        if (it->second.ids.sizeBytes()!=n*5/4) throw std::runtime_error("Q8 view alias");
++        return it->second;
++    }
++    auto allocate=[](uint64_t bytes) {
++        return backend.load()->allocateBuffer(bytes,BufferStorage::Shared,"q8-sidecar");
++    };
++    Pack p{allocate(n*5/4),{}};
++    auto ids=static_cast<uint8_t*>(p.ids.contents());
++    std::vector<uint16_t> table,lookup(65536);
++    // One bank normally suffices. Subdivide tensors with >1024 different scales.
++    unsigned shift=30;
++    for (;;) {
++        std::memset(ids,0,n*5/4);
++        table.assign(1024*(1+((n-1)>>shift)),0);
++        bool fits=true;
++        unsigned next=0;
++        for (unsigned i=0;i<n;++i) {
++            if (!(i&((1u<<shift)-1))) {
++                std::fill(lookup.begin(),lookup.end(),0);
++                next=0;
++            }
++            uint16_t bits=v[i*stride];
++            if (!lookup[bits]) {
++                if (next==1024) {fits=false;break;}
++                table[(i>>shift)*1024+next]=bits;
++                lookup[bits]=++next;
++            }
++            unsigned ix=lookup[bits]-1;
++            if (col) {
++                auto rec=ids+(i>>9)*640;
++                unsigned lane=i&63, g=(i>>6)&7;
++                rec[lane*8+g]=ix&255;
++                rec[512+lane*2+g/4]|=(ix>>8)<<(2*(g%4));
++            } else {
++                auto rec=ids+(i>>5)*40;
++                unsigned lane=i&7, j=(i>>3)&3;
++                rec[lane*4+j]=ix&255;
++                rec[32+lane]|=(ix>>8)<<(2*j);
++            }
++        }
++        if (fits) break;
++        if (shift==10) throw std::runtime_error("Q8 overflow");
++        shift=std::min(shift-1, unsigned(std::bit_width(n-1)-1));
++    }
++    p.dict=allocate(16+table.size()*2);
++    auto dict=static_cast<uint8_t*>(p.dict.contents());
++    dict[0]=shift;
++    std::memcpy(dict+16,table.data(),table.size()*2);
++    for(unsigned i=0;i<n;++i) {
++        unsigned a=col?i/512*640:i/32*40;
++        unsigned low=col?(i%64)*8+i/64%8:(i%8)*4+i/8%4;
++        unsigned high=col?512+(i%64)*2+i/256%2:32+i%8;
++        unsigned bit=col?i/64%4:i/8%4;
++        unsigned ix=ids[a+low]|(((ids[a+high]>>(2*bit))&3)<<8);
++        if(table[(i>>shift)*1024+ix]!=v[i*stride]) throw std::runtime_error("Q8 round-trip error");
++    }
++    std::fprintf(stderr,"Q8PACK layout=%s blocks=%u shift=%u bytes=%llu\n",embed?"embed":col?"col":"mat",n,shift,
++                 (unsigned long long)(p.ids.sizeBytes()+p.dict.sizeBytes()));
++    map.emplace(n,p);
++    return p;
++}
++
++inline void route(ComputeDispatch &d) {
++    const bool col=d.pipelineName.starts_with("gguf_column_");
++    if (!col && !d.pipelineName.starts_with("gguf_matrix_")) return;
++    if (d.pipelineName.find("trellis")!=std::string::npos) return;
++    const bool fused=d.pipelineName.find("_fused")!=std::string::npos;
++    const bool gate=d.pipelineName=="gguf_column_gate_up";
++    GgufColumnParams plain{};
++    std::memcpy(&plain,d.bytes[0].data,sizeof(plain));
++    GgufColumnFusedParams params{};
++    if (fused) std::memcpy(&params,d.bytes[0].data,sizeof(params));
++    const auto m=mode.load(std::memory_order_relaxed);
++    bool use=false;
++    for(unsigned i=0;i<(fused?3:gate?2:1);++i) {
++        if (fused ? !params.cols[i] || params.fmt[i]!=GGUF_FMT_Q80 : plain.format!=GGUF_FMT_Q80) continue;
++        (col?column:matrix).fetch_add(1,std::memory_order_relaxed);
++        if (m==0 || (m==2 && !col)) continue;
++        const unsigned slot=gate && i ? 7 : 3+3*i;
++        auto &meta=d.buffers[slot].buffer;
++        auto packed=pack(meta,col,false);
++        d.buffers[slot-1].buffer=packed.dict;
++        meta=packed.ids;
++        changed.fetch_add(1,std::memory_order_relaxed);
++        use=true;
++    }
++    if (use) d.pipelineName.insert(0,col?"packed_column::q8_":"packed_matrix::q8_");
++}
++}
+diff --git a/runtime/engine/Engine.cpp b/runtime/engine/Engine.cpp
+index 8e8155b1..d8cd54fb 100644
+--- a/runtime/engine/Engine.cpp
++++ b/runtime/engine/Engine.cpp
+@@ -1,3 +1,4 @@
++#include "Q8Experiment.hpp"
+ #include "engine/Engine.hpp"
+ #include "AwakeClock.hpp"
+ #include "Supervision.hpp"
+@@ -101,6 +102,7 @@ Engine::Engine(EngineConfig config, Cache &cache, model::Model &model,
+ Engine::~Engine() { config_.governor->ledger().removeSource(victims_); }
+ 
+ void Engine::submit(EngineRequest value) {
++  q8ab::request(value.id);
+   const auto outOfVocabulary = [&](uint32_t token) {
+     return token >= config_.vocabularySize;
+   };
+diff --git a/runtime/metal/kernels/common/gguf_column_tile.h b/runtime/metal/kernels/common/gguf_column_tile.h
+index 3d8fa0cf..ae38b6ea 100644
+--- a/runtime/metal/kernels/common/gguf_column_tile.h
++++ b/runtime/metal/kernels/common/gguf_column_tile.h
+@@ -36,8 +36,37 @@ inline void column_dot_rows(RowAt row_at, uint rows, uint input_size, device uch
+   for (ushort r = 0; r < Rows; ++r) sums[r] = 0.0f;
+   typename F::Payload w =
+       F::load(tw0 + ulong(g_begin) * QUANT_TILE_ROWS * F::P0, tw1 + ulong(g_begin) * QUANT_TILE_ROWS * F::P1);
+-  typename F::Meta m = F::loadMeta(tmeta + ulong(g_begin / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++  typename F::Meta m;
++#ifdef Q8_EXPERIMENT
++  // Each 512-block record stores 64 lanes of 8 codes as 8 low bytes and 16 high bits per lane.
++#ifndef Q8_MOE
++  uint2 low = 0;
++  uint high = 0, bank = 0;
++#endif
++  if constexpr (F::Id != GGUF_FMT_Q80)
++#endif
++    m = F::loadMeta(tmeta + ulong(g_begin / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
+   for (uint g = g_begin; g < g_end; ++g) {
++#ifdef Q8_EXPERIMENT
++    if constexpr (F::Id == GGUF_FMT_Q80) {
++#ifdef Q8_MOE
++      uint b = (plane_tile*groups + g)*64+plane_row;
++      device uchar *rec = meta+(b>>5)*40;
++      uint id = rec[(b&7)*4+((b>>3)&3)] | (((rec[32+(b&7)]>>(2*((b>>3)&3))) & 3u)<<8);
++      uint bank = (b>>w1[0])*1024;
++#else
++      if (g == g_begin || !(g & 7u)) {
++        uint start = (plane_tile * groups + g) * 64;
++        device uchar *record = meta + (start >> 9) * 640;
++        low = ((device uint2 *)record)[plane_row];
++        high = ((device ushort *)(record+512))[plane_row];
++        bank = (start >> w1[0]) * 1024;
++      }
++      uint id = (((g & 4 ? low.y : low.x) >> (8*(g & 3))) & 255u) | (((high >> (2*(g & 7))) & 3u) << 8);
++#endif
++      m = ((device ushort *)(w1+16))[bank+id];
++    }
++#endif
+     half4 v[8];   // v[i]: elements 4i..4i+3 of the group
+     dequant32_chunks<F>(w, m, ushort(g % F::MetaGroups), tl,
+                         [&](ushort c, half4 lo, half4 hi) __attribute__((always_inline)) {
+@@ -46,6 +75,9 @@ inline void column_dot_rows(RowAt row_at, uint rows, uint input_size, device uch
+                         });
+     if (g + 1 < g_end) {
+       w = F::load(tw0 + ulong(g + 1) * QUANT_TILE_ROWS * F::P0, tw1 + ulong(g + 1) * QUANT_TILE_ROWS * F::P1);
++#ifdef Q8_EXPERIMENT
++      if constexpr (F::Id != GGUF_FMT_Q80)
++#endif
+       if ((g + 1) / F::MetaGroups != g / F::MetaGroups)
+         m = F::loadMeta(tmeta + ulong((g + 1) / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
+     }
+diff --git a/runtime/metal/kernels/common/gguf_matrix_tile.h b/runtime/metal/kernels/common/gguf_matrix_tile.h
+index 697098dd..0e46a3f5 100644
+--- a/runtime/metal/kernels/common/gguf_matrix_tile.h
++++ b/runtime/metal/kernels/common/gguf_matrix_tile.h
+@@ -81,12 +81,30 @@ inline void matrix_sums(device const bfloat *x, uint input_size, device uchar *w
+   device uchar *c1 = w1 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P1;
+   device uchar *cm = meta + (ulong(plane_tile) * units * QUANT_TILE_ROWS + plane_row) * F::MetaBytes;
+   for (uint g = g_begin; g < g_end; g += stride) {
++#ifdef Q8_EXPERIMENT
++    // Four scales for one lane at columns y, y+8, y+16, y+24.
++    uint qlo = 0, qhi = 0, bank = 0;
++    if constexpr (F::Id == GGUF_FMT_Q80) {
++      const uint first = (plane_tile * groups + g) * 64 + plane_row;
++      device uchar *pack = meta + (first >> 5) * 40;
++      qlo = ((device uint *)pack)[coord.y];
++      qhi = pack[32 + coord.y];
++      bank = (first >> w1[0]) * 1024;
++    }
++#endif
+     device uchar *g0 = c0 + ulong(g) * QUANT_TILE_ROWS * F::P0, *g1 = c1 + ulong(g) * QUANT_TILE_ROWS * F::P1,
+                  *gm = cm + ulong(g / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes;
+ #pragma unroll
+     for (ushort j = 0; j < 4; ++j) {
+       const typename F::Chunk q = F::loadChunk(g0 + 8 * j * F::P0, g1 + 8 * j * F::P1, chunk);
+-      const typename F::Meta m = F::loadMeta(gm + 8 * j * F::MetaBytes);
++      typename F::Meta m;
++#ifdef Q8_EXPERIMENT
++      if constexpr (F::Id == GGUF_FMT_Q80) {
++        uint id = ((qlo >> (8*j)) & 255u) | (((qhi >> (2*j)) & 3u) << 8);
++        m = ((device ushort *)(w1+16))[bank+id];
++      } else
++#endif
++        m = F::loadMeta(gm + 8 * j * F::MetaBytes);
+       QuantCoef k;
+       if constexpr (F::ScaleInChunk) k = F::coef(m, q); else k = F::coef(m, ushort(g % F::MetaGroups));
+       half4 lo, hi;
+diff --git a/runtime/metal/kernels/common/moe_matrix_tile.h b/runtime/metal/kernels/common/moe_matrix_tile.h
+index 3bf723f4..db14ed29 100644
+--- a/runtime/metal/kernels/common/moe_matrix_tile.h
++++ b/runtime/metal/kernels/common/moe_matrix_tile.h
+@@ -126,7 +126,16 @@ inline void moe_matrix_walk(thread Four (&rows)[Fragments][2], uint input_size,
+             k = {float2(v.x), float2(v.y)};
+           }
+         } else {
+-          const typename F::Meta m = F::loadMeta(cm + unit + 8 * j * F::MetaBytes);
++          typename F::Meta m;
++#ifdef Q8_MOE
++          if constexpr (F::Id == GGUF_FMT_Q80) {
++            uint b = (plane_tile*groups+g)*64+plane_row;
++            device uchar *rec = s.meta+(b>>5)*40;
++            uint id = rec[coord.y*4+j] | (((rec[32+coord.y]>>(2*j)) & 3u)<<8);
++            m = ((device ushort *)(s.w1+16))[(b>>s.w1[0])*1024+id];
++          } else
++#endif
++            m = F::loadMeta(cm + unit + 8 * j * F::MetaBytes);
+           if constexpr (F::ScaleInChunk) k = moe_chunk_coef<F>(F::coef(m, q));
+           else k = moe_chunk_coef<F>(F::coef(m, ushort(g % F::MetaGroups)));
+         }
+diff --git a/runtime/metal/kernels/decode/linear_gguf_matrix.metal b/runtime/metal/kernels/decode/linear_gguf_matrix.metal
+index 6b8c2379..a1ca77ee 100644
+--- a/runtime/metal/kernels/decode/linear_gguf_matrix.metal
++++ b/runtime/metal/kernels/decode/linear_gguf_matrix.metal
+@@ -392,11 +392,13 @@ GGUF_MATRIX_FUSED(gguf_matrix_fused_m48, 3, false)
+   GGUF_MATRIX_TRELLIS(gguf_matrix_trellis_sa_m##R, bfloat, false, R, true)                                     \
+   GGUF_MATRIX_TRELLIS(gguf_matrix_trellis_sa_f32_m##R, float, false, R, true)                                  \
+   GGUF_MATRIX_TRELLIS(gguf_matrix_trellis_sr_m##R, bfloat, true, R, true)
++#ifndef Q8_EXPERIMENT
+ GGUF_MATRIX_TRELLIS_REGISTERS(16) GGUF_MATRIX_TRELLIS_REGISTERS(32)
+ GGUF_MATRIX_TRELLIS_REGISTERS(48) GGUF_MATRIX_TRELLIS_REGISTERS(64)
+ GGUF_MATRIX_TRELLIS_STAGED(2) GGUF_MATRIX_TRELLIS_STAGED(8) GGUF_MATRIX_TRELLIS_STAGED(16)
+ GGUF_MATRIX_TRELLIS_STAGED(24) GGUF_MATRIX_TRELLIS_STAGED(32) GGUF_MATRIX_TRELLIS_STAGED(40)
+ GGUF_MATRIX_TRELLIS_STAGED(48) GGUF_MATRIX_TRELLIS_STAGED(56) GGUF_MATRIX_TRELLIS_STAGED(64)
++#endif
+ #undef GGUF_MATRIX_TRELLIS_STAGED
+ #undef GGUF_MATRIX_TRELLIS_REGISTERS
+ #undef GGUF_MATRIX_TRELLIS
+diff --git a/runtime/metal/kernels/decode/q8_column.metal b/runtime/metal/kernels/decode/q8_column.metal
+new file mode 100644
+index 00000000..1c71f8b5
+--- /dev/null
++++ b/runtime/metal/kernels/decode/q8_column.metal
+@@ -0,0 +1,14 @@
++#include <metal_stdlib>
++#include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>
++#pragma clang diagnostic ignored "-Wmodules-import-nested-redundant"
++namespace packed_column {
++#define Q8_EXPERIMENT 1
++#define gguf_column_a q8_gguf_column_a
++#define gguf_column_a_f32 q8_gguf_column_a_f32
++#define gguf_column_r q8_gguf_column_r
++#define gguf_column_l q8_gguf_column_l
++#define gguf_column_u q8_gguf_column_u
++#define gguf_column_fused q8_gguf_column_fused
++#define gguf_column_gate_up q8_gguf_column_gate_up
++#include "linear_gguf_column.metal"
++}
+diff --git a/runtime/metal/kernels/decode/q8_embed.metal b/runtime/metal/kernels/decode/q8_embed.metal
+new file mode 100644
+index 00000000..64106102
+--- /dev/null
++++ b/runtime/metal/kernels/decode/q8_embed.metal
+@@ -0,0 +1,21 @@
++#include "metal/abi/Gguf.h"
++#include "metal/abi/KernelABI.h"
++#include <metal_stdlib>
++using namespace metal;
++template<class T>
++kernel void q8_gather(device const uint *tokens [[buffer(0)]], device const uchar *table [[buffer(1)]],
++                      device T *out [[buffer(2)]], device const uchar *pack [[buffer(3)]],
++                      device const uchar *dict [[buffer(4)]], constant GgufEmbedParams &p [[buffer(5)]],
++                      uint index [[thread_position_in_grid]]) {
++    if (index >= p.rows*p.hidden) return;
++    uint tok = tokens[index/p.hidden];
++    uint dim = index%p.hidden;
++    uint b = (tok<p.vocabulary ? tok : 0)*(p.hidden/32)+dim/32;
++    device const uchar *rec = pack+(b>>5)*40;
++    uint id = rec[(b&7)*4+((b>>3)&3)] | (((rec[32+(b&7)]>>(2*((b>>3)&3))) & 3u)<<8);
++    auto d = ((device const half *)(dict+16))[(b>>dict[0])*1024+id];
++    out[index] = T(float(d)*float(as_type<char>(table[b*34+2+dim%32])));
++}
++#define GATHER(name,T) template [[host_name(name)]] kernel void q8_gather<T>(device const uint*,device const uchar*,device T*,device const uchar*,device const uchar*,constant GgufEmbedParams&,uint)
++GATHER("q8_embed",bfloat);
++GATHER("q8_embed_f32",float);
+diff --git a/runtime/metal/kernels/decode/q8_matrix.metal b/runtime/metal/kernels/decode/q8_matrix.metal
+new file mode 100644
+index 00000000..d437aa38
+--- /dev/null
++++ b/runtime/metal/kernels/decode/q8_matrix.metal
+@@ -0,0 +1,30 @@
++#include <metal_stdlib>
++#include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>
++#pragma clang diagnostic ignored "-Wmodules-import-nested-redundant"
++namespace packed_matrix {
++#define Q8_EXPERIMENT 1
++#define gguf_matrix_a_m16 q8_gguf_matrix_a_m16
++#define gguf_matrix_a_m32 q8_gguf_matrix_a_m32
++#define gguf_matrix_a_w32 q8_gguf_matrix_a_w32
++#define gguf_matrix_a_f32_m16 q8_gguf_matrix_a_f32_m16
++#define gguf_matrix_a_f32_m32 q8_gguf_matrix_a_f32_m32
++#define gguf_matrix_a_f32_w32 q8_gguf_matrix_a_f32_w32
++#define gguf_matrix_r_m16 q8_gguf_matrix_r_m16
++#define gguf_matrix_r_m32 q8_gguf_matrix_r_m32
++#define gguf_matrix_r_w32 q8_gguf_matrix_r_w32
++#define gguf_matrix_l_m16 q8_gguf_matrix_l_m16
++#define gguf_matrix_l_m32 q8_gguf_matrix_l_m32
++#define gguf_matrix_l_w32 q8_gguf_matrix_l_w32
++#define gguf_matrix_u_m16 q8_gguf_matrix_u_m16
++#define gguf_matrix_u_m32 q8_gguf_matrix_u_m32
++#define gguf_matrix_u_w32 q8_gguf_matrix_u_w32
++#define gguf_matrix_fused_m16 q8_gguf_matrix_fused_m16
++#define gguf_matrix_fused_m32 q8_gguf_matrix_fused_m32
++#define gguf_matrix_fused_w32 q8_gguf_matrix_fused_w32
++#define gguf_matrix_g_m16 q8_gguf_matrix_g_m16
++#define gguf_matrix_g_m32 q8_gguf_matrix_g_m32
++#define gguf_matrix_g_w32 q8_gguf_matrix_g_w32
++#define gguf_matrix_a_m48 q8_gguf_matrix_a_m48
++#define gguf_matrix_fused_m48 q8_gguf_matrix_fused_m48
++#include "linear_gguf_matrix.metal"
++}
+diff --git a/runtime/metal/kernels/decode/q8_moe.metal b/runtime/metal/kernels/decode/q8_moe.metal
+new file mode 100644
+index 00000000..a28679e6
+--- /dev/null
++++ b/runtime/metal/kernels/decode/q8_moe.metal
+@@ -0,0 +1,10 @@
++#include <metal_stdlib>
++#include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>
++#pragma clang diagnostic ignored "-Wmodules-import-nested-redundant"
++namespace packed_moe {
++// Private v6 experiment only: routed experts use 4/5 bits, shared experts Q8_0.
++#define Q8_EXPERIMENT 1
++#define Q8_MOE 1
++#define host_name(name) host_name("q8_" name)
++#include "../shared/moe_gguf.metal"
++}
+diff --git a/runtime/model/WeightStore.cpp b/runtime/model/WeightStore.cpp
+index 1472ae1c..97256f27 100644
+--- a/runtime/model/WeightStore.cpp
++++ b/runtime/model/WeightStore.cpp
+@@ -1,3 +1,4 @@
++#include "Q8Experiment.hpp"
+ #include "WeightStore.hpp"
+ 
+ #include "Checked.hpp"
+@@ -75,6 +76,7 @@ WeightFile::WeightFile(metal::MetalBackend &backend, metal::MetalBuffer image,
+     if (!header) throw WeightStoreError("weight image is not host visible: " + relativePath);
+     checkWeightHeader(header, impl_->base.sizeBytes(), expectedMagic, expectedLayer, expectedType, relativePath);
+     impl_->backend = &backend;
++    q8ab::backend.store(&backend);
+     impl_->record = {std::move(relativePath), std::string(expectedMagic), expectedLayer, expectedType,
+                      declaredBytes, std::move(contentIdentity), std::move(formats)};
+ }
+diff --git a/runtime/ops/Embedding.cpp b/runtime/ops/Embedding.cpp
+index 1105d9a5..afdb8280 100644
+--- a/runtime/ops/Embedding.cpp
++++ b/runtime/ops/Embedding.cpp
+@@ -1,3 +1,4 @@
++#include "Q8Experiment.hpp"
+ #include "ops/Embedding.hpp"
+ 
+ #include "metal/abi/Embedding.h"
+@@ -47,6 +48,16 @@ void Embedding::add(metal::CommandGraph &graph, metal::MetalBuffer tokens,
+               params, {table.inputSize / GGUF_ROTATION_BLOCK, rows, 1}, {GGUF_ROTATION_THREADS, 1, 1});
+     return;
+   }
++  if (stored.formatId==GGUF_FMT_Q80) {
++    ++q8ab::gathers;
++    if (q8ab::mode.load()==1) {
++      const auto packed=q8ab::pack(stored.rows,false,true);
++      graph.add("q8_embed"+f32,{std::move(tokens),stored.rows,std::move(output),packed.ids,packed.dict},params,
++                {(uint64_t{rows}*table.inputSize+255)/256,1,1},{256,1,1});
++      ++q8ab::changed;
++      return;
++    }
++  }
+   graph.add("gguf_embed" + f32 + "_" + format.name, {std::move(tokens), stored.rows, std::move(output)}, params,
+             {(uint64_t{rows} * table.inputSize + 255) / 256, 1, 1}, {256, 1, 1});
+ }
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+index ef6ce4be..5729f46b 100644
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -1,3 +1,4 @@
++#include "Q8Experiment.hpp"
+ // GGUF projections: plan validation and dispatch (kernels/shared/gguf_linear.metal,
+ // kernels/prefill/gguf_prefill_int8.metal, kernels/decode/linear_gguf_sgmatrix.metal,
+ // kernels/decode/linear_gguf_column.metal); KernelSelection.cpp picks the plans.
+@@ -497,6 +498,7 @@ void Linear::addGguf(metal::CommandGraph &graph, const LinearBuffers &b,
+     }
+     return;
+   }
++  const size_t beginQ8=graph.dispatches().size();
+   switch (plan.configuration().tile) {
+   case LinearTile::GgufRegister: addGgufRegister(graph, b, p, plan, gate); break;
+   case LinearTile::GgufStaged: addGgufStaged(graph, b, p, plan, gate); break;
+@@ -505,6 +507,13 @@ void Linear::addGguf(metal::CommandGraph &graph, const LinearBuffers &b,
+   case LinearTile::GgufColumn: addGgufColumn(graph, b, p, plan, gate); break;
+   case LinearTile::GgufMatrix: addGgufMatrix(graph, b, p, plan, gate); break;
+   }
++  if (step_==StepKind::Decode) {
++    if (plan.configuration().tile==LinearTile::GgufColumn || plan.configuration().tile==LinearTile::GgufMatrix) {
++      for (auto &d : graph.dispatches().subspan(beginQ8)) q8ab::route(const_cast<metal::ComputeDispatch &>(d));
++    } else {
++      for (auto &s : segments) if (s.formatId==GGUF_FMT_Q80) ++q8ab::other;
++    }
++  }
+ }
+ 
+ // The staged tiles, for plans of up to kMaximumStagedRows rows, in whole 8 of
+diff --git a/runtime/ops/MoE.cpp b/runtime/ops/MoE.cpp
+index 49ca71a4..5fcd8c7d 100644
+--- a/runtime/ops/MoE.cpp
++++ b/runtime/ops/MoE.cpp
+@@ -1,3 +1,4 @@
++#include "Q8Experiment.hpp"
+ #include "ops/MoE.hpp"
+ 
+ #include "metal/abi/ExecutionGeometry.h"
+@@ -176,7 +177,7 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
+   const MoeShape shape = plan.shape();
+   const uint32_t tiles = plan.maximumTiles();
+   // The passes' kernels, of the plan's tile rows, or the matrix tile's.
+-  const std::string kernel = plan.configuration().matrixTile
++  std::string kernel = plan.configuration().matrixTile
+                                  ? "moe_expert_gguf_matrix"
+                                  : "moe_expert_gguf_m" + std::to_string(plan.tileRows());
+   // The passes' instances for the shape's shared slices.
+@@ -199,7 +200,21 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
+     return BlockExpertProjection{p.routed, QuantizedSegment::planes(p.routed.formatId, 0, p.routed.inputSize, slots,
+                                                                     slots, slots)};
+   };
+-  const BlockExpertProjection gate = sharedOf(weights.gate), up = sharedOf(weights.up), down = sharedOf(weights.down);
++  BlockExpertProjection gate = sharedOf(weights.gate), up = sharedOf(weights.up), down = sharedOf(weights.down);
++  if (shape.sharedSlices==1 && plan.configuration().matrixTile && gate.shared.formatId==GGUF_FMT_Q80 &&
++      up.shared.formatId==GGUF_FMT_Q80 && down.shared.formatId==GGUF_FMT_Q80 &&
++      gate.routed.formatId!=GGUF_FMT_Q80 && up.routed.formatId!=GGUF_FMT_Q80 && down.routed.formatId!=GGUF_FMT_Q80) {
++    q8ab::matrix+=3;
++    if (q8ab::mode.load()==1) {
++      kernel.insert(0,"q8_");
++      for (auto p : {&gate.shared,&up.shared,&down.shared}) {
++        auto side=q8ab::pack(p->meta,false,false);
++        p->plane1=side.dict;
++        p->meta=side.ids;
++      }
++      q8ab::changed+=3;
++    }
++  }
+   // One pair table where gate and up share their formats, one each otherwise.
+   const bool mixed = gate.routed.formatId != up.routed.formatId || gate.shared.formatId != up.shared.formatId;
+   const std::string activation(compiledRouting(shape).activationSuffix);

@@ -1,0 +1,17 @@
+--- a/dev/tests/engine/qwen4_kernels_test.mm
++++ b/dev/tests/engine/qwen4_kernels_test.mm
+@@ -575,6 +575,14 @@
+           ops::HyperConnection::addLow(graph, apart, shape, rows);
+           linear.add(graph, {.input = input, .output = applied, .scratch = split}, down, low);
+           run(backend, graph);
++          if (inputs == 8192 && format == GGUF_FMT_Q80 && config.tile == ops::LinearTile::GgufMatrix &&
++              config.splits <= 2 && (rows == 4 || rows == 8 || rows == 16)) {
++            const auto name = std::string("sample-") + std::to_string(rows) + "-" + std::to_string(config.splits);
++            auto fptr = std::fopen(name.c_str(), "wb");
++            if (!fptr || std::fwrite(applied.contents(), 2, rows * rank, fptr) != rows * rank)
++              throw std::runtime_error("sample write failed");
++            std::fclose(fptr);
++          }
+           ++runs;
+           if (sameValues(exact, apart, applied, uint64_t{rows} * rank * 2)) continue;
+           ok = false;

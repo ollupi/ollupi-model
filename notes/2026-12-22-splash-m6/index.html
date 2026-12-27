@@ -15,19 +15,42 @@ button[aria-pressed=true]{background:#0b6257;border-color:#0b6257;color:white}
 .results{justify-content:space-between;margin:15px 0}.results b{display:block;font:600 27px/1.5 ui-monospace,monospace}
 #gain{color:#076557}label{display:inline-block;margin-right:16px}select{font:inherit;background:white;color:inherit;border-radius:6px;border:1px solid #adc4bb;padding:4px}
 @media(max-width:540px){main{padding:12px}section{padding:16px}.line strong{width:100%}.step{font-size:13px;padding:8px}.results b{font-size:20px}label{margin:5px 0}}
+.switch{margin:12px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#flow{background:#fffbef;border:2px solid #202b39;box-shadow:3px 4px #202b39;color:#202b39}
+#flow h2{font-size:20px;margin:5px 0 8px}
+#flow small{color:#41536b}
+#flow svg{width:100%;display:block;font-weight:600;fill:#202b39}
+#flow input{flex:1;min-width:76px;accent-color:#185f5c}
+#flow button{background:#ffc451;border:2px solid #202b39;color:#202b39;box-shadow:2px 2px #202b39;font-size:14px}
+#phase{min-height:3.4em;margin:14px 0 0}#decision{margin:12px 0}
+#model{font-variant-numeric:tabular-nums;color:#31565d}
+[hidden]{display:none!important}
+@media(max-width:540px){#phase{min-height:5em}#flow{padding:12px}.switch button{padding:5px 9px}}
 </style>
 <main>
 <small>APPLE M6　/　SPLASH 1.9.0　/　单层 MoE 预填充</small>
 <h1>少一次 GPU 调度，能省多少时间？</h1>
 <p>选一个输入行数。每行是一个 token，每个 token 选中 8 个路由专家。先试 288 行，再切到 342 行看看区别。</p>
 <nav id="rows" aria-label="输入行数"></nav>
-<section>
+<div class="switch" id="paths" aria-label="专家加载方式">
+<button aria-pressed="true" id="resident">常驻专家</button>
+<button aria-pressed="false" id="stream">按需加载</button>
+</div>
+<p id="model"></p>
+<section id="measured">
 <small id="mode"></small>
 <div class="line" id="stock"></div><div class="line" id="tuned"></div>
 <p id="why"></p>
 <small>每个彩色框代表一次专家投影调度。前后灰框概括了其他操作。框宽不代表耗时。</small>
 </section>
-<section>
+<section id="blocked" hidden>
+<small>源码推导 · 没有对应的按需加载计时</small>
+<h2>计划允许合并，执行时还要过一关</h2>
+<p id="decision"></p>
+<p>原版和实验版都要先处理已驻留的专家，再处理这轮加载的专家。两部分的投影分别调度。即便这一批全部命中，只要该层仍配置为按需加载，合并分支就不会执行。</p>
+<code>chainedPasses &amp;&amp; !weights.stream &amp;&amp; !trellis</code>
+</section>
+<section id="results">
 <label>专家格式 <select id="format"><option value="">全部</option><option value="q4k/q5k">Q4_K / Q5_K</option><option value="q5k/q6k">Q5_K / Q6_K</option><option value="q4k/q6k">Q4_K / Q6_K</option></select></label>
 <label>路由 <select id="route"><option value="">全部</option><option value="random">随机</option><option value="pooled">集中</option></select></label>
 <div class="results" aria-live="polite">
@@ -35,6 +58,25 @@ button[aria-pressed=true]{background:#0b6257;border-color:#0b6257;color:white}
 </div>
 <p id="wins"></p>
 <small>降幅按每一对的（原版耗时 − 实验版耗时）÷ 原版耗时计算，再取中位数。负值表示变慢。两列耗时分别取中位数，所以直接相除可能得到不同结果。</small>
+</section>
+<section id="flow">
+<small>原理动画 · 固定演示 288 行、常驻专家 · 方块不代表实测时间</small>
+<h2>哪一块可以先算 Down？</h2>
+<p>只放大两个行块 A 和 B。蓝色表示 Gate / Up，绿色表示 Down。每一行的 Down 都要读齐自己那一行的中间结果。</p>
+<svg viewBox="0 0 540 230" role="img" aria-label="分开调度时两个行块都完成前一段后才开始下投影。合并调度时 A 的下投影有机会与 B 的前一段重叠。">
+<defs><pattern id="paper" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#dcd7c7"/></pattern></defs>
+<rect width="540" height="230" fill="url(#paper)"/>
+<g font-size="17"><text x="9" y="21">分开调度</text><text x="9" y="139">合并调度</text></g>
+<g font-size="16" text-anchor="middle">
+<text x="182" y="21">Dispatch 1</text><text x="419" y="21">Dispatch 2</text>
+<text x="291" y="139">同一次 Dispatch</text></g>
+<path d="M300 27V108" stroke="#ae572f" stroke-dasharray="5 4" stroke-width="2"/>
+<g id="blocks"></g>
+<path id="playhead" d="M0 29V107 M0 147V225" stroke="#c13e22" stroke-width="2.6"/>
+</svg>
+<div class="switch"><button id="play">从头演示</button><input type="range" min="0" max="100" value="44" aria-label="演示进度" id="progress"><button id="overlap">看交接</button></div>
+<p id="phase"></p>
+<small>这是一次可能的执行顺序。实际线程组排布和等待随硬件与工作量变化。动画刻意不按耗时比例绘制，请以上方配对测量判断收益。</small>
 </section>
 <small>数据来自第一次正式测试的 <a href="ab.csv">ab.csv</a>。三种量化组合等权，使用合成权重和常驻专家。按需加载的专家层仍会分开执行。这里没有测量整机对话速度。</small>
 </main>
@@ -1337,10 +1379,23 @@ const samples = [[256,"q4k/q5k","random",3511.604,3485.75],
 [342,"q4k/q6k","pooled",3747.479,3538.583]];
 const el = id => document.getElementById(id);
 const median = xs => {xs.sort((a,b)=>a-b);return (xs[xs.length/2-1]+xs[xs.length/2])/2};
-let m=288;
+let m=288,stream=false;
+function pathMode(enabled){
+  stream=enabled;
+  el('resident').setAttribute('aria-pressed',String(!stream));
+  el('stream').setAttribute('aria-pressed',String(stream));
+  for(const id of ['measured','results','flow']) el(id).hidden=stream;
+  el('blocked').hidden=!stream;
+  display();
+}
+el('resident').onclick=()=>pathMode(false);
+el('stream').onclick=()=>pathMode(true);
 function display(){
   for(const button of el('rows').children)button.setAttribute('aria-pressed',String(+button.textContent===m));
   const changed=m>256&&m<342;
+  const groups=Math.floor(m*9/32)*32;
+  el('model').textContent=m+' 行 × 8 = '+(8*m)+' 条路由，另有 '+m+' 条共享路径。选择器估算 Down 线程组数为 '+groups+'，'+(groups>=3072?'已达到':'低于')+' Wide 门槛 3072。';
+  el('decision').textContent=(changed?'实验版在 '+m+' 行时会允许合并，但':m<=256?'两个版本的计划都允许合并，但':'两个版本的计划都选择 Wide。此外，')+'此层的 weights.stream 非空，最终的 group.chained 为 false。';
   el('mode').textContent=changed?'实验组 · 两种方案不同':'对照组 · 两种方案相同';
   function line(id,name,joined){
     el(id).innerHTML='<strong>'+name+' · '+(joined?5:6)+' 次</strong><span class="step">选择并分组</span> → '+
@@ -1361,5 +1416,49 @@ for(const n of [256,257,288,320,341,342]){
   button.onclick=()=>{m=n;display()};el('rows').append(button);
 }
 el('format').onchange=el('route').onchange=display;display();
+const svgNode=(tag,attrs,text='')=>{
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  node.textContent=text;el('blocks').append(node);return node;
+};
+const matrix=[];
+for(const [i,y] of [32,71,150,189].entries()){
+  svgNode('text',{x:19,y:y+23,'font-size':20},i%2?'B':'A');
+  const finish=i%2?51:31, start=i===2?34:56;
+  for(const [l,r,color,label] of [[0,finish,'#9cd5ff','Gate / Up'],[start,start+34,'#91e4c3','Down']]){
+    const left=55+4.5*l,width=4.5*(r-l);
+    const rect=svgNode('rect',{x:left,y,width,height:30,rx:6,fill:color,stroke:'#202b39','stroke-width':1.8});
+    for(let j=1;j<8;j++){
+      const x=left+width*j/8;
+      svgNode('path',{d:'M'+x+' '+(y+2)+'v26',stroke:'#202b39',opacity:0.12});
+    }
+    svgNode('text',{x:left+width/2,y:y+21,'font-size':16,'text-anchor':'middle'},label);
+    matrix.push({rect,l,r});
+  }
+}
+function show(t){
+  el('progress').value=t;
+  el('playhead').setAttribute('transform','translate('+(55+4.5*t)+' 0)');
+  for(const {rect,l,r} of matrix) rect.setAttribute('fill-opacity',t<l?0.12:t<r?1:0.58);
+  el('phase').textContent=t<31?'A、B 正在做 Gate / Up。两个行块彼此独立，各自等待自己的中间结果。':
+    t<34?'A 的中间结果已就绪，B 还没算完。':
+    t<51?'观察 A 行。上图的 A 还在等第二次调度，下图的 A 已经在算 Down，此时 B 仍在做 Gate / Up。':
+    t<56?'B 的中间结果也齐了。上图可以进入第二次调度。':
+    t<90?'两种方案都要完成 A 和 B 的 Down。合并方案需要计数器和同步，实际收益要靠计时确认。':
+    '两种方案都完成了相同的矩阵计算。少一次调度，仍然需要中间结果。';
+}
+let frame;
+function pause(){cancelAnimationFrame(frame);el('play').textContent='从头演示'}
+el('progress').oninput=()=>{pause();show(+el('progress').value)};
+el('overlap').onclick=()=>{pause();show(44)};
+el('play').onclick=()=>{
+  if(el('play').textContent==='暂停'){pause();el('play').textContent='继续';return}
+  const pos=el('play').textContent==='继续'?+el('progress').value:0;
+  el('play').textContent='暂停';
+  const start=performance.now();
+  function draw(ts){const t=Math.min(100,pos+Math.max(0,ts-start)/85);show(t);if(t<100)frame=requestAnimationFrame(draw);else pause()}
+  frame=requestAnimationFrame(draw);
+};
+show(44);
 </script>
 </html>

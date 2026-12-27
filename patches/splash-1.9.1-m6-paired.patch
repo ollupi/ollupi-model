@@ -1,0 +1,139 @@
+diff --git a/runtime/OllupiAB.hpp b/runtime/OllupiAB.hpp
+new file mode 100644
+index 00000000..c3963b6f
+--- /dev/null
++++ b/runtime/OllupiAB.hpp
+@@ -0,0 +1,14 @@
++#pragma once
++#include <atomic>
++#include <cstdint>
++
++// Local benchmark only. One request at a time. Bit 0 = single split, bit 1 = PR 1438.
++namespace ollupi_ab {
++inline std::atomic<unsigned> mode{0};
++inline std::atomic<unsigned> one{0}, two{0}, emptyReads{0}, singleReads{0};
++inline unsigned select(uint64_t id) {
++  // Nine setup requests, then identical copy/code pairs in counterbalanced blocks.
++  constexpr unsigned order[] = {0,1,3,2, 2,3,1,0, 1,2,0,3, 3,0,2,1};
++  return id < 10 ? 0 : order[((id - 10) / 2) % 16];
++}
++}
+diff --git a/runtime/engine/Engine.cpp b/runtime/engine/Engine.cpp
+index 8e8155b1..254d9e3c 100644
+--- a/runtime/engine/Engine.cpp
++++ b/runtime/engine/Engine.cpp
+@@ -1,3 +1,5 @@
++#include <cstdio>
++#include "OllupiAB.hpp"
+ #include "engine/Engine.hpp"
+ #include "AwakeClock.hpp"
+ #include "Supervision.hpp"
+@@ -101,6 +103,12 @@ Engine::Engine(EngineConfig config, Cache &cache, model::Model &model,
+ Engine::~Engine() { config_.governor->ledger().removeSource(victims_); }
+ 
+ void Engine::submit(EngineRequest value) {
++  const auto mode = ollupi_ab::select(value.id);
++  std::fprintf(stderr, "OLLUPI_AB id=%llu mode=%u previous_s1=%u previous_s2=%u previous_empty=%u previous_single=%u\n",
++               static_cast<unsigned long long>(value.id), mode, ollupi_ab::one.exchange(0), ollupi_ab::two.exchange(0),
++               ollupi_ab::emptyReads.exchange(0), ollupi_ab::singleReads.exchange(0));
++  ollupi_ab::mode.store(mode);
++
+   const auto outOfVocabulary = [&](uint32_t token) {
+     return token >= config_.vocabularySize;
+   };
+diff --git a/runtime/model/SsdReaders.cpp b/runtime/model/SsdReaders.cpp
+index 4de18d10..a2747d17 100644
+--- a/runtime/model/SsdReaders.cpp
++++ b/runtime/model/SsdReaders.cpp
+@@ -1,3 +1,4 @@
++#include "OllupiAB.hpp"
+ #include "model/SsdReaders.hpp"
+ 
+ #include <pthread/qos.h>
+@@ -81,6 +82,46 @@ SsdReaders::~SsdReaders() {
+ }
+ 
+ void SsdReaders::run(size_t count, const Task &task, Tally *tally) {
++  if (count == 0) ollupi_ab::emptyReads.fetch_add(1, std::memory_order_relaxed);
++  if (count == 1) ollupi_ab::singleReads.fetch_add(1, std::memory_order_relaxed);
++  const bool fast = (ollupi_ab::mode.load(std::memory_order_relaxed) & 2) != 0;
++  if (fast && count == 0) {
++    if (tally) *tally = {};
++    return;
++  }
++  if (fast && count == 1) {
++    struct InlineGuard final {
++      SsdReaders &self;
++      explicit InlineGuard(SsdReaders &self) : self(self) {
++        self.running_->fetch_add(1, std::memory_order_acq_rel);
++      }
++      ~InlineGuard() {
++        bool background = false;
++        {
++          const std::lock_guard lock(self.mutex_);
++          self.running_->fetch_sub(1, std::memory_order_acq_rel);
++          background = !self.background_.empty();
++        }
++        if (background) self.wake_.notify_all();
++      }
++    } guard(*this);
++    Tally local{};
++    std::exception_ptr failure;
++    try {
++      task(0);
++    } catch (...) {
++      ++local.retries;
++      try {
++        task(0);
++      } catch (...) {
++        ++local.failures;
++        failure = std::current_exception();
++      }
++    }
++    if (tally) *tally = local;
++    if (failure) std::rethrow_exception(failure);
++    return;
++  }
+   const std::shared_ptr<Batch> batch = runBatch(count, task);
+   if (tally) *tally = batch->tally();
+   if (const std::exception_ptr failure = batch->failure()) std::rethrow_exception(failure);
+diff --git a/runtime/ops/KernelSelection.cpp b/runtime/ops/KernelSelection.cpp
+index 718ff042..61bb75a6 100644
+--- a/runtime/ops/KernelSelection.cpp
++++ b/runtime/ops/KernelSelection.cpp
+@@ -1,3 +1,4 @@
++#include "OllupiAB.hpp"
+ #include "ops/KernelSelection.hpp"
+ 
+ #include "metal/abi/ExecutionGeometry.h"
+@@ -301,6 +302,12 @@ LinearConfig bf16Projection(const KernelCalibration &calibration, StepKind step,
+     return {.tile = LinearTile::GgufColumn,
+             .splits = columnSplits(p.columnSplits, n, k, unit.weightBits16, cores),
+             .oneGateUpPass = gateUp};
++  // Experiment for a 12-core M6: keep the low projection within one threadgroup per tile.
++  if (matrix && step == StepKind::Decode && cores == 12 && (ollupi_ab::mode.load(std::memory_order_relaxed) & 1) &&
++      calibration.memoryBytesPerSecond == DeviceCapabilities::classMemoryBytesPerSecond(GpuClass::Apple11, 12) &&
++      w.rows >= 3 && w.rows <= 16 && n == 256 && k == 8192 && unit.weightBits16 == 136 && !unit.fused &&
++      w.epilogue == LinearEpilogue::HyperLow)
++    return {.tile = LinearTile::GgufMatrix, .splits = 1};
+   if (matrix)
+     return {.tile = LinearTile::GgufMatrix,
+             .splits = matrixSplits(p.matrixSplits, w, unit.weightBits16, cores, calibration.memoryBytesPerSecond)};
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+index ef6ce4be..8c053a9f 100644
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -1,3 +1,4 @@
++#include "OllupiAB.hpp"
+ // GGUF projections: plan validation and dispatch (kernels/shared/gguf_linear.metal,
+ // kernels/prefill/gguf_prefill_int8.metal, kernels/decode/linear_gguf_sgmatrix.metal,
+ // kernels/decode/linear_gguf_column.metal); KernelSelection.cpp picks the plans.
+@@ -913,6 +914,8 @@ void Linear::addGgufMatrix(metal::CommandGraph &graph, const LinearBuffers &b, c
+     throw std::invalid_argument("the matrix block tile is not this GPU family's: its calibration plans none");
+   const LinearWorkload w = plan.workload();
+   const uint32_t splits = plan.configuration().splits;
++  if (step_ == StepKind::Decode && w.matrix.inputSize == 8192 && w.matrix.outputSize == 256)
++    (splits == 1 ? ollupi_ab::one : ollupi_ab::two).fetch_add(1, std::memory_order_relaxed);
+   const auto [partials, counters] = splitScratch(b, splits);
+   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
+   const auto &policy = calibration_.projection;

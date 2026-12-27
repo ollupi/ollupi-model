@@ -1,0 +1,42 @@
+{
+  "all-packs": {
+    "targets": 416,
+    "expected_views": 446,
+    "blocks": 87089152,
+    "original_scale_bytes": 174178304,
+    "packed_scale_bytes": 109855712,
+    "total_sidecar_bytes": 121750544,
+    "extra_views": 3,
+    "last_pack_request": 42
+  },
+  "auto-packs": {
+    "targets": 416,
+    "expected_views": 446,
+    "blocks": 87089152,
+    "original_scale_bytes": 174178304,
+    "packed_scale_bytes": 109855712,
+    "total_sidecar_bytes": 206506080,
+    "extra_views": 328,
+    "last_pack_request": 9
+  },
+  "logit-packs": {
+    "targets": 416,
+    "expected_views": 446,
+    "blocks": 87089152,
+    "original_scale_bytes": 174178304,
+    "packed_scale_bytes": 109855712,
+    "total_sidecar_bytes": 121750544,
+    "extra_views": 3,
+    "last_pack_request": 0
+  },
+  "repeat-packs": {
+    "targets": 416,
+    "expected_views": 446,
+    "blocks": 87089152,
+    "original_scale_bytes": 174178304,
+    "packed_scale_bytes": 109855712,
+    "total_sidecar_bytes": 121750544,
+    "extra_views": 3,
+    "last_pack_request": 42
+  }
+}

@@ -1,0 +1,312 @@
+--- a/bin/qwen4
++++ b/bin/qwen4
+@@ -35,6 +35,7 @@
+ fi
+ splash=${SPLASH_BIN:-/Volumes/yiming/AI-Models/bin/splash-1.9}
+ model="$volume/AI-Models/models/qwen4/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
++model=${AI_CHAT_GGUF:-$model}
+ draft="$volume/AI-Models/models/splash-dflash2"
+ [[ -x "$splash" ]] || { echo "找不到 Splash 入口 $splash" >&2; exit 1; }
+ for file in "$model" "${model/00001-of/00002-of}" "$draft/model.safetensors" "${vision[1]:-$model}"; do
+--- a/bin/asr
++++ b/bin/asr
+@@ -10,7 +10,7 @@
+ [[ -f "$audio" && -r "$audio" ]] || { echo "无法读取音频 $audio" >&2;exit 1; }
+ cd "$(dirname "$0")/.."
+ source ./env.sh
+-dir="$AI_HOME/models/Qwen3-ASR-0.6B-6bit"
++dir="${AI_ASR_DIR:-$AI_HOME/models/Qwen3-ASR-0.6B-6bit}"
+ [[ -s "$dir/model.safetensors" ]] || { echo "未找到 ASR 权重" >&2;exit 1; }
+ export HF_HUB_OFFLINE=1 HF_HOME="$AI_HOME/cache/asr"
+ cd "$AI_HOME/runtime/asr"
+--- a/bin/omni-asr
++++ b/bin/omni-asr
+@@ -6,8 +6,9 @@
+ port=${ASR_PORT:-9933}
+ if [[ ! "$port" =~ ^[1-9][0-9]{0,4}$ ]] || (( port>65535 )); then echo "无效端口"; exit 2; fi
+ model=Qwen3-ASR-0.6B-6bit
+-if [[ ! -r "$base/models/$model/model.safetensors" ]]; then echo "未找到外置盘中的 $model"; exit 1; fi
++dir="${AI_ASR_DIR:-$base/models/$model}"
++if [[ ! -r "$dir/model.safetensors" ]]; then echo "未找到外置盘中的 $model"; exit 1; fi
+ cd "$base/runtime/omni/server"
+ echo "SGLang-Omni MLX · $model   http://127.0.0.1:$port/v1"
+ echo "看到 serving 后即可使用，按 Ctrl+C 停止。"
+-exec ./qwen3_asr_server --host 127.0.0.1 --port "$port" --model-path "$base/models/$model" --model-name "$model"
++exec ./qwen3_asr_server --host 127.0.0.1 --port "$port" --model-path "$dir" --model-name "$model"
+--- a/bin/create
++++ b/bin/create
+@@ -2,6 +2,7 @@
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+ source ./env.sh
++DRAWTHINGS_MODELS_DIR="${AI_DRAW_DIR:-$DRAWTHINGS_MODELS_DIR}"
+ kind=${1:-}
+ prompt=${2:-}
+ case "$kind" in
+@@ -21,7 +22,7 @@
+   *) echo "用法  bin/create image|video [提示词]" >&2; exit 2 ;;
+ esac
+ dest="$AI_HOME/outputs/${kind}-$(date +%Y%m%d-%H%M%S)-$$.$ext"
+-[[ -x bin/draw-things-cli && -s models/$model ]] || { echo "本地模型尚未就绪，请查看下载进度。" >&2; exit 1; }
++[[ -x bin/draw-things-cli && -s "$DRAWTHINGS_MODELS_DIR/$model" ]] || { echo "本地模型尚未就绪，请查看下载进度。" >&2; exit 1; }
+ echo "输出文件 $dest"
+ time bin/draw-things-cli generate --local --offline --no-download-missing --disable-preview --models-dir "$DRAWTHINGS_MODELS_DIR" --model "$model" --prompt "$prompt" --seed "${SEED:-${default_seed:-873156}}" "${opts[@]}" --output "$dest"
+ test -s "$dest"
+--- a/bin/fasth3
++++ b/bin/fasth3
+@@ -2,4 +2,5 @@
+ set -eu
+ cd "$(dirname "$0")/.."
+ source ./config/h3-env.sh
++export H3MODELS="${AI_H3_DIR:-$H3MODELS}"
+ exec python3 "$H3ROOT/launch.py" "$@"
+--- a/runtime/dual/service.py
++++ b/runtime/dual/service.py
+@@ -96,7 +96,7 @@
+     worker=llm=None
+     try:
+         print("正在预加载 ASR…",flush=True)
+-        worker=subprocess.Popen([HERE/'asr-worker',ROOT/'models'/MODEL],cwd=HERE,stdin=subprocess.PIPE,stdout=subprocess.PIPE,start_new_session=True)
++        worker=subprocess.Popen([HERE/'asr-worker',Path(os.environ.get('AI_ASR_DIR',ROOT/'models'/MODEL))],cwd=HERE,stdin=subprocess.PIPE,stdout=subprocess.PIPE,start_new_session=True)
+         server.worker=worker
+         if output(worker)!='ready':raise RuntimeError('ASR 未就绪')
+         print(f"语音转写已就绪  http://{HOST}:{ASR_PORT}/v1",flush=True)
+--- a/使用说明.md
++++ b/使用说明.md
+@@ -32,18 +32,37 @@
+ 
+ 运行 `ai qwen4 performance`，使用正式版 Splash 1.9.1 加载 AtomicChat v6 AD-IQ4_XS 双分片权重，保留 BF16 视觉投影、DFlash2、NVFP4 KV 和单并发。默认上下文 128K，可用 `ai qwen4 performance 64K` 调小。接口为 `http://127.0.0.1:9931/v1`，模型名为 `qwen4`。用 `ai status` 查看当前服务，已运行时无需重复启动。
+ 
+-performance 下次启动时默认把 PLE 分片缓存到内置 SSD（11.92 GiB），主分片继续从外置盘读取。请保持外置盘连接。首次复制校验后复用，至少给系统盘保留 25 GiB。空间不足时回退外置原件。已在运行的服务不会热切换。
++## 内置 SSD 多模型缓存
+ 
++普通启动命令不变。首次启动会准备并校验副本，之后复用。内置盘默认总上限 40 GiB，至少给系统和运行时留出 25 GiB。外置盘保留原件，启动和运行都需要保持挂载。已在运行的进程不会切换文件。
++
++| 缓存名称 | 启动入口 | 默认缓存 |
++|---|---|---|
++| qwen4-v6 | ai qwen4 performance | PLE 11.92 GiB |
++| qwen4 | ai qwen4、text、low、dual 的聊天部分 | PLE 10.73 GiB |
++| qwen3-asr | 语音、转写及 dual 的语音部分 | 全部运行文件 0.81 GiB |
++| qwen-image | ai qwen-image | 主模型、编码器和 VAE 等 12.63 GiB |
++| wan | ai wan | 主模型、编码器和 VAE 等 12.74 GiB |
++| fasth3 | ai fasth3 | 50.49 GiB，超过默认上限，自动走外置盘 |
++
+ ```sh
+-ai cache                        # 查看已准备的缓存
+-ai cache warm                   # 预先复制和校验
+-ai cache clear                  # 清理副本，不删除原件
+-AI_SSD_CACHE=off ai qwen4 performance   # 本次绕过缓存
+-AI_SSD_CACHE=full ai qwen4 performance  # 本次使用两片内置副本，约 33 GiB
++ai cache                          # 查看容量、使用状态和最近使用时间
++ai cache warm qwen4-v6             # 提前准备 v6
++ai cache warm qwen4                # 准备普通版
++ai cache warm qwen3-asr            # 准备语音
++ai cache clear qwen3-asr           # 只清这个副本
++ai cache clear all                 # 全部清理，若有占用则拒绝
++ai cache limit 36                  # 持久调整 GiB 上限，可能立即淘汰闲置模型
++ai cache trim                      # 按当前空间回收
++ai --dry-run qwen4 performance     # 只看计划，不预热
++AI_SSD_CACHE=off ai qwen4 performance
++AI_SSD_CACHE=full ai qwen4 performance
+ ```
+ 
+-默认策略为 ple。full 之后再次按默认策略启动时，第一片切回外置链接。用 `ai status` 查看当前实际读取路径和缓存准备情况。
++warm 和 clear 省略名称时只针对 qwen4-v6。两个 Qwen4 默认 ple，full 会缓存两片 GGUF，下一次按 ple 启动时主分片恢复为外置链接。草稿和视觉投影仍在外置盘。用 ai status 区分聊天服务实际打开的位置和已经备好的副本。
+ 
++首次准备时其他相同请求会等候，已命中的其他模型可以直接启动。容量不足先按最近最少使用顺序淘汰闲置副本，命中或预热会刷新时间。若即使清完闲置副本也不够，保持已有副本并回退到原件。显式 warm 会报告失败。清理仅作用于缓存目录中的受管文件。缓存管理只适用于通过 ai 启动的进程，手动将缓存路径交给别的程序不会建立使用锁。
++
+ 单独运行 `ai qwen4` 仍使用原来的 vision 模式。v6 无需外挂 LoRA，旧适配器已移除。之前的 [Splash PR #1419 实验记录](runtime/splash-1.9.1-pr1419/验证记录.md) 仅供参考。
+ 
+ ## 常用选项
+--- a/bin/ai
++++ b/bin/ai
+@@ -34,6 +34,7 @@
+ LORA_SPLASH = LORA.parent/"splash-pr1419/Qwen4-35B-A3B-Uncensored-alpha1.8.gguf"
+ PR1419 = ROOT/"runtime/splash-1.9.1-pr1419/run"
+ SPEECH = MODELS / "Qwen3-ASR-0.6B-6bit/model.safetensors"
++CACHE = ssd.catalog(MODELS, MAIN, V6)
+ # name -> display name, context, memory limit, vision, idle time
+ PROFILES = {
+     "vision":      ("均衡识图    Splash 1.9", "128K", "18G", True, "2m"),
+@@ -93,7 +94,7 @@
+     print("  dual         Qwen4 文本 128K + Qwen3-ASR   14G")
+     print(q2_info())
+     print("ai status  查看状态与性能    ai status --watch 或 -w  每秒刷新生成速度")
+-    print("ai cache [status|warm|clear]  管理 performance 内置缓存，AI_SSD_CACHE=off 可临时绕过")
++    print("ai cache  查看多模型缓存    ai cache help  用法    AI_SSD_CACHE=off 临时绕过")
+     print("ai check  检查权重    Ctrl+C  退出监控或停止当前前台服务")
+ 
+ def resolve(args):
+@@ -125,10 +126,11 @@
+     # Keep the original single-word shortcuts working.
+     return model,params
+ 
+-def describe(key,args,selected=None):
++def describe(key,args,selected=None,env=None):
++    env = env or {}
+     if key.startswith("lora-"):
+         print(f"模型  {CHAT_NAME} · 实验版 Splash 1.9.1 + PR #1419")
+-        print(f"权重  {MAIN}  （共 2 个分片）")
++        print(f"权重  {selected or MAIN}  （共 2 个分片）")
+         mode = key[5:]
+         print(f"模式  {mode} · {args[0] if args else '128K'} · {PROFILES[mode][2] or '自动预算'} · DFlash2")
+         print(f"视觉  {VISION}\n适配器  {LORA_SPLASH}  （强度 1.8）")
+@@ -149,10 +151,12 @@
+                 print(f"视觉  {VISION}")
+     if key in ("dual","asr","swift","transcribe"):
+         engine="Swift" if key in ("swift","transcribe") else "SGLang-Omni"
+-        print(f"语音  {SPEECH_NAME} · {engine}\n权重  {SPEECH}",file=sys.stderr if key=="transcribe" else sys.stdout)
++        speech = Path(env.get("AI_ASR_DIR", SPEECH.parent))/SPEECH.name
++        print(f"语音  {SPEECH_NAME} · {engine}\n权重  {speech}",file=sys.stderr if key=="transcribe" else sys.stdout)
+     for mode,title,weight in GENERATORS.values():
+         if mode==key:
+-            print(f"模型  {title}\n权重  {MODELS/weight}")
++            path = Path(env["AI_H3_DIR"])/Path(weight).relative_to("mmh3") if key=="h3" else Path(env["AI_DRAW_DIR"])/weight
++            print(f"模型  {title}\n权重  {path}")
+ 
+ def check_port(port):
+     if not re.fullmatch(r"[1-9][0-9]{0,4}", port) or int(port)>65535:
+@@ -183,8 +187,8 @@
+     conn = http.client.HTTPConnection(HOST,int(port),timeout=2)
+     try:
+         options = [V6]
+-        if ssd.location(V6):
+-            options.append(ssd.local(V6))
++        if ssd.location(CACHE["qwen4-v6"]):
++            options.append(CACHE["qwen4-v6"].target(True))
+         if not any(all((bundle/"target"/part.name).samefile(part) for part in ssd.shards(first))
+                    for first in options):
+             return False
+@@ -241,18 +245,20 @@
+     files = subprocess.run(["/usr/sbin/lsof","-nP","-p",procs,"-Fn"],
+                            capture_output=True,text=True).stdout.splitlines()
+     paths = {Path(row[1:]) for row in files if row.startswith("n/")}
+-    if V6 in paths or ssd.local(V6) in paths or MAIN in paths:
+-        target = next(p for p in (ssd.local(V6), V6, MAIN) if p in paths)
+-        name = CHAT_NAME if target == MAIN else V6_NAME
++    for key, name in (("qwen4-v6", V6_NAME), ("qwen4", CHAT_NAME)):
++        entry = CACHE[key]
++        main, ple = entry.files
++        target = next((p for p in (entry.folder/main, entry.source/main) if p in paths), None)
++        if not target:
++            continue
+         print(f"聊天权重  {name}")
+         print(f"          {target}")
+-        if name == V6_NAME:
+-            ple = ssd.shards(V6)[1]
+-            where = "内置 SSD" if ssd.local(ple) in paths else "外置 SSD" if ple in paths else "未检测到"
+-            print(f"实际读取  主分片 {'内置 SSD' if ssd.local(V6) in paths else '外置 SSD'} · PLE {where}")
++        where = "内置 SSD" if entry.folder/ple in paths else "外置 SSD" if entry.source/ple in paths else "未检测到"
++        print(f"实际读取  主分片 {'内置 SSD' if target.parent == entry.folder else '外置 SSD'} · PLE {where}")
+         for extra in (VISION, DRAFT/"model.safetensors", LORA, LORA_SPLASH):
+             if extra in paths:
+                 print(f"          {extra}")
++        break
+     else:
+         print("未检测到此端口打开 Qwen4 Q4 权重。")
+ 
+@@ -271,7 +277,7 @@
+     print()
+     chat_weights(chat_pid)
+     if performance:
+-        ssd.status(V6)
++        ssd.status(CACHE, verbose=False)
+     if performance and listener:
+         from ai_monitor import monitor
+         monitor(HOST, CHAT, check_port)
+@@ -338,6 +344,25 @@
+         cmd += ["--idle-release",idle]
+     return cmd+["--max-concurrent-requests","1","--max-context",ctx]
+ 
++def cached_command(key, cmd, chat, dry):
++    env = dict(V6_ENV) if key == "performance" else {}
++    target = None
++    if chat:
++        target = ssd.select(CACHE, "qwen4-v6" if key == "performance" else "qwen4", dry)
++        if key == "lora":
++            cmd[cmd.index("-m")+1] = str(target)
++        elif "--model-dir" in cmd:
++            cmd[cmd.index("--model-dir")+1] = str(target)
++        else:
++            env["AI_CHAT_GGUF"] = str(target)
++    if key in ("dual", "asr", "swift", "transcribe"):
++        env["AI_ASR_DIR"] = str(ssd.select(CACHE, "qwen3-asr", dry))
++    if key in MEDIA:
++        group = {"image": "qwen-image", "video": "wan", "h3": "fasth3"}[key]
++        env["AI_H3_DIR" if key == "h3" else "AI_DRAW_DIR"] = str(ssd.select(CACHE, group, dry))
++    return target, env
++
++
+ def launch(key,args,dry):
+     experimental = key in ("lora-performance","lora-balanced")
+     if key not in KEYS and not experimental:
+@@ -366,12 +391,9 @@
+     cmd = list(map(str,cmd))
+     if not os.access(cmd[0],os.X_OK):
+         raise ValueError(f"找不到可执行入口  {cmd[0]}")
+-    env = V6_ENV if key=="performance" else {}
+     if dry:
+-        selected = ssd.select(V6, True) if key=="performance" else None
+-        if selected:
+-            cmd[cmd.index("--model-dir")+1] = str(selected)
+-        describe(key,args,selected)
++        selected, env = cached_command(key, cmd, chat, True)
++        describe(key,args,selected,env)
+         print(shlex.join([f"{k}={v}" for k,v in env.items()] + cmd))
+         return
+     if chat or key in MEDIA or key in ("asr","swift"):
+@@ -389,12 +411,13 @@
+             raise ValueError(f"端口 {port} 已被 PID {pid} 占用。请先在原窗口按 Ctrl+C 停止服务。")
+         if (chat or key in MEDIA) and loading_pid():
+             raise ValueError(f"Splash 正在启动或释放资源，请稍后重试。")
+-    selected = ssd.select(V6, False) if key=="performance" else None
+-    if selected:
+-        cmd[cmd.index("--model-dir")+1] = str(selected)
+-        if selected != V6:
+-            print(f"内置缓存  {'PLE' if selected.is_symlink() else '全部主模型分片'} · 保持外置盘连接")
+-    describe(key,args,selected)
++    selected, env = cached_command(key, cmd, chat, False)
++    if chat or key in MEDIA or key in ("asr","swift"):
++        pid = check_port(port)
++        if pid:
++            print(f"准备缓存期间端口 {port} 已由 PID {pid} 使用，不重复启动。")
++            return
++    describe(key,args,selected,env)
+     if chat or key in ("asr","swift"):
+         print(f"本机接口  http://{HOST}:{port}/v1    按 Ctrl+C 停止")
+     if key=="performance":
+@@ -406,7 +429,7 @@
+         os.chdir(V6_RUNTIME)
+         inherited = {k:os.environ[k] for k in ("HOME","USER","LOGNAME","TMPDIR","LANG","PATH") if k in os.environ}
+         return os.execve(cmd[0],cmd,{**inherited, **env})
+-    os.execv(cmd[0],cmd)
++    os.execve(cmd[0],cmd,{**os.environ, **env})
+ 
+ def main(args):
+     if ROOT!=Path("/Volumes/yiming/AI-Models") or not ROOT.parent.is_mount():
+@@ -415,7 +438,7 @@
+     dry = args[:1]==["--dry-run"]
+     if dry:
+         args=args[1:]
+-    if not args or args[0] in ("-h","--help","help","list") or args[1:2] in (["--help"],["-h"]):
++    if not args or args[0] in ("-h","--help","help","list") or (args[0]!="cache" and args[1:2] in (["--help"],["-h"])):
+         list_models()
+         return
+     if args==["menu"]:
+@@ -438,15 +461,7 @@
+         else:
+             print("请输入菜单中的编号或选项名。")
+     if args[0] == "cache":
+-        if len(args)>2 or args[1:] not in ([], ["status"], ["warm"], ["clear"]):
+-            raise ValueError("用法  ai cache [status|warm|clear]")
+-        if dry:
+-            print("预览，不写盘  ai", *args)
+-        elif args[1:]==["clear"]:
+-            ssd.clear(V6)
+-        elif args[1:]==["warm"]:
+-            ssd.prepare(V6, ssd.mode())
+-        ssd.status(V6)
++        ssd.command(CACHE,args[1:],dry)
+     elif args==["status"]:
+         status()
+     elif args in (["status","--watch"],["status","-w"]):

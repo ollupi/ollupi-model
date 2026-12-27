@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Splash · 同一组权重用两次</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f6f0;color:#15383b;font:16px/1.6 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:620px;margin:auto;padding:24px 14px 48px}
+h1{font-size:clamp(24px,5vw,30px);margin:2px 0 6px}
+p{margin:5px 0 12px}small,footer{font-size:14px;color:#506668}
+section{background:white;border:1px solid #d5dfdb;border-radius:14px;padding:clamp(12px,3vw,20px);margin:12px 0}
+nav,.flex,.math,.grid{display:flex;align-items:center;justify-content:center;gap:6px}
+nav{justify-content:flex-start;flex-wrap:wrap}button{font:inherit;cursor:pointer;background:white;border:1px solid #b9cdca;color:#15504a;border-radius:8px;padding:6px 11px}
+button[aria-pressed=true],#play{background:#145951;color:white;border-color:#145951}button:disabled{opacity:.45;cursor:default}
+.math{justify-content:space-evenly;text-align:center;font-size:14px}.grid{display:grid;gap:4px;margin:6px 0}
+#x{grid-template-columns:repeat(4,1fr)}.grid span,#reg span{background:#eaf0f2;color:#54696d;display:grid;place-items:center;width:clamp(26px,7vw,42px);height:32px;border-radius:5px;font-size:18px;font-weight:650;transition:background .2s}
+#w span{background:#fff0cc;color:#704800}#x .on{background:#5b62ba;color:white}#w .on,#reg span{background:#ffc357;color:#4c370a}#y span{background:#deefe9;color:#136659}#y .on{background:#087964;color:white}
+#reg .empty{background:#eaf0f2;color:#637475}
+.mid{border-top:1px solid #deebe4;margin:16px 0 10px;padding-top:12px}
+.mid,.controls{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#expr{font-size:clamp(17px,4vw,22px);font-weight:650;text-align:center;background:#f3f7f6;padding:10px;border-radius:6px}
+#desc{min-height:3.3em;margin:9px 0}#count{font-weight:700;color:#8c5705}
+input{width:100%;accent-color:#145951}
+a{color:#126356}.tag{font-size:13px;font-weight:650;letter-spacing:.04em;color:#416761}
+@media(max-width:410px){button{padding:7px;font-size:14px}.math{gap:4px}}
+</style>
+<main>
+<div class="tag">SPLASH　/　MoE　/　寄存器复用</div>
+<h1>同一组权重，给两行输入用</h1>
+<p>两行输入同时选中了同一个专家。只看 Gate 的第一列，把实际的 2,048 个输入缩成 4 个。</p>
+<nav><button id="reuse">按权重分组 · Splash 思路</button><button id="naive">逐行重读 · 教学对照</button></nav>
+<section>
+<div class="math">
+<div>输入 X<div class="grid" id="x"></div></div>
+<b>×</b><div>权重列<div class="grid" id="w"></div></div>
+<b>→</b><div>累计值<div class="grid" id="y"></div></div>
+</div>
+<div class="mid"><b>线程寄存器</b><div id="reg" class="flex"></div><span id="count"></span></div>
+<div id="expr"></div>
+<p id="desc" aria-live="polite"></p>
+<input id="step" type="range" min="0" value="0" aria-label="查看第几步">
+<div class="controls">
+<small id="label"></small>
+<div class="flex"><button id="prev">上一步</button><button id="play">播放</button><button id="next">下一步</button></div>
+</div>
+</section>
+<p><b>试一下</b>　点两次「下一步」。紫色输入换了行，金色权重还留在寄存器里。切到逐行重读，比较最后的结果和解量化次数。</p>
+<footer>方块里的权重是解量化后的示例数值。每组只画 2 个，实际内核每组处理 32 个。一次解量化可供两行使用，物理内存读取次数还受缓存影响。动画省略了读取下一组编码的重叠过程。<br>
+<a href="https://github.com/incoai/splash/blob/4cf7fa469d84fec365f71334d30b16d7f924397b/runtime/metal/kernels/common/gguf_column_tile.h#L37-L68">查看 Metal 源码</a>　·　<a href="gate.html">回看 M6 带宽演示</a><br><a href="input.html">下一步 · 看四个线程如何共用一行 X →</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),X=[[2,3,4,5],[1,0,2,1]],W=[1,2,3,4];
+let mode=true,pos=0,timer;
+function cells(id,values,active){
+ $(id).innerHTML=values.map((v,i)=>'<span class="'+(active(i)?'on':'')+'">'+v+'</span>').join('')
+}
+function draw(){
+ const sums=[0,0],order=mode?[[0,0],[1,0],[0,1],[1,1]]:[[0,0],[0,1],[1,0],[1,1]];
+ let last=-1,r=-1,count=0,fresh=false,expr='两个累计值都从 0 开始';
+ for(const [row,group] of order.slice(0,pos)){
+  r=row;fresh=group!==last;last=group;if(fresh)count++;
+  const k=group*2,[a,b]=X[r].slice(k,k+2),u=W[k],v=W[k+1],before=sums[r];
+  sums[r]+=a*u+b*v;
+  expr=before+' + '+a+' × '+u+' + '+b+' × '+v+' = '+sums[r];
+ }
+ cells('x',X.flat(),i=>Math.floor(i/4)===r&&Math.floor((i%4)/2)===last);
+ cells('w',W,i=>Math.floor(i/2)===last);cells('y',sums,i=>i===r);
+ cells('reg',pos?W.slice(last*2,last*2+2):['–','–'],()=>false);
+ if(!pos)for(const el of $('reg').children)el.className='empty';
+ $('count').textContent='解量化 '+count+' 次';
+ $('expr').textContent=expr;
+ $('desc').textContent=pos?((fresh?'解出第 '+(last+1)+' 组权重':'复用上一行留下的权重')+'，更新第 '+(r+1)+' 行。'+(pos===4?'结果为 [40, 11]。两种方法都做 8 次乘加。':'')):'先看右边的权重列。每一步选两个权重，乘上左边一行中对应的两个数。';
+ $('label').textContent='第 '+pos+' / 4 步';$('step').value=pos;
+ $('prev').disabled=!pos;$('next').disabled=pos===4;
+ $('reuse').setAttribute('aria-pressed',mode);$('naive').setAttribute('aria-pressed',!mode);
+ $('play').textContent=timer?'暂停':pos===4?'重播':'播放'
+}
+function stop(){clearInterval(timer);timer=null}
+function go(n){stop();pos=n;draw()}
+$('step').max=4;$('step').oninput=()=>go(+$('step').value);
+$('prev').onclick=()=>go(pos-1);$('next').onclick=()=>go(pos+1);
+$('reuse').onclick=()=>{mode=true;go(0)};$('naive').onclick=()=>{mode=false;go(0)};
+$('play').onclick=()=>{
+ if(timer)stop();else{
+  if(pos===4)pos=0;
+  timer=setInterval(()=>{pos++;if(pos===4)stop();draw()},1700)
+ }
+ draw()
+};draw()
+</script>
+</html>

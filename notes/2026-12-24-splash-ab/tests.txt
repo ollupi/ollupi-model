@@ -1,0 +1,7 @@
+speed-test.log:Ran 19 tests in 1.247s
+speed-test.log:OK
+reply2.log:Ran 72 tests in 0.744s
+reply2.log:OK
+engine: 583 passed, 0 failed
+native protocol tests passed
+ssd_readers_test: PASS

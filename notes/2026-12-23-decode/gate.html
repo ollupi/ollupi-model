@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一个 Gate 矩阵，GPU 要等多久？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#173538;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:760px;margin:auto;padding:24px 16px 50px}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.3;margin:6px 0 12px}
+p{margin:7px 0 12px}small,.note{font-size:14px;color:#486365}
+section{background:white;padding:clamp(14px,3vw,22px);border:1px solid #d9e0db;border-radius:16px;margin:14px 0}
+nav,.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}nav{margin:10px 0}.line{justify-content:space-between;margin:8px 0}
+button{border:1px solid #abc5bf;background:white;border-radius:8px;color:#173538;font:inherit;padding:6px 11px;cursor:pointer}
+button[aria-pressed=true],#play{background:#125a55;color:white;border-color:#125a55}
+#play{min-width:78px}input{accent-color:#12645b;min-width:40px;flex:1}
+.matrix{display:grid;grid-template-columns:1fr auto 1.7fr auto 1fr;align-items:center;gap:9px;text-align:center}
+.matrix b{font-size:clamp(13px,2.6vw,16px);display:block;margin-bottom:4px}
+.grid{display:grid;gap:2px;grid-template-columns:repeat(16,1fr)}
+.grid i{height:9px;border-radius:1px;background:#dce5e2}
+#X{grid-template-columns:repeat(8,1fr)}#X i{background:#6374bb}
+#W i.sent{background:#e4a133}#Y i.done{background:#0a8579}
+#stats{font-weight:600;text-align:center;margin:16px 0 4px;font-size:15px}
+.track{height:15px;background:#e6edeb;border-radius:4px;overflow:hidden}
+.bar{height:100%;background:#e4a133}#compute{background:#0a8579}
+output{font-weight:700}#verdict{font-size:20px;font-weight:700}
+aside{border-left:4px solid #248778;background:#edf6f2;padding:11px 13px;margin-top:16px}
+label{min-width:60px}.line>output{white-space:nowrap}
+@media(max-width:480px){.matrix{gap:5px}.grid{gap:1px}.grid i{height:7px}button{font-size:14px;padding:6px 8px}.line{font-size:14px}}
+</style>
+<main>
+<small>Mac mini M6　/　12 核 GPU　/　32 GiB　/　Metal 4</small>
+<h1>乘法做得更快，结果会更早出来吗？</h1>
+<p>本机实测 FP32 连续乘加约 <b>4.32 TFLOP/s</b>，Apple 标称峰值带宽 <b>170 GB/s</b>。下面用这两个数估算单个 Gate 的理想耗时，不含 Q4_K 解量化。</p>
+<nav id="cases" aria-label="实验情景">
+<button data-case="1,4.32,1">M6 单行</button><button data-case="4,4.32,1">4 行共享</button>
+<button data-case="8,4.32,1">8 行共享</button><button data-case="8,4.32,8">8 行各读一份</button>
+</nav>
+<section>
+<div class="matrix">
+<div><b id="xt"></b><div id="X" class="grid"></div></div><strong>×</strong>
+<div><b>W · 2048 × 512</b><div id="W" class="grid"></div></div><strong>=</strong>
+<div><b id="yt"></b><div id="Y" class="grid"></div></div>
+</div>
+<div id="stats"></div>
+<p class="note">紫色为输入，金色为已送达的权重，绿色为已算出的结果。横向每格代表 32 个输出维度。图中压缩了 2048 个输入维度。</p>
+<div class="line"><button id="play">播放</button><input id="clock" type="range" min="0" max="1000" value="0" aria-label="动画进度"><output id="elapsed"></output></div>
+<p class="note" id="reading"></p>
+</section>
+<section>
+<div class="line"><label for="rate">FP32 参考</label><input id="rate" type="range" min=".08" max="8" step=".04" value="4.32"><output id="tflops"></output></div>
+<div class="line"><label for="bw">内存带宽</label><input id="bw" type="range" min="40" max="170" step="5" value="170"><output id="band"></output></div>
+<div class="line">按带宽折算权重读取<output id="rt"></output></div><div class="track"><div class="bar" id="memory"></div></div>
+<div class="line">只做乘加需要<output id="ct"></output></div><div class="track"><div class="bar" id="compute"></div></div>
+<aside aria-live="polite"><div id="verdict"></div><div id="why"></div></aside>
+</section>
+<section>
+<small>实测对照　/　Splash 1.9.0 · 合成常驻 Q4_K · 整个 MoE 层</small>
+<h2 style="font-size:20px;margin:8px 0">同样 8 行，专家越分散，用时越长</h2>
+<div class="line">集中路由 · 平均 22.94 个不同路由专家<output>310.72 μs</output></div>
+<div class="track"><div class="bar" style="background:#0a8579;width:44.70%"></div></div>
+<div class="line">随机路由 · 平均 57.13 个不同路由专家<output>695.16 μs</output></div>
+<div class="track"><div class="bar" style="width:100%"></div></div>
+<p class="note">两组都是 8 行 × 8 次路由选择，另有共享专家。时间取默认方案三组种子的中位数。专家分散时要访问更多不同的权重，分组和填充也会变化。此处展示整层实测，与上方单个 Gate 的理想时间分开看。</p>
+</section>
+<p class="note">单路 Decode 对应单行。8 行是复用对照实验，假定同时有 8 条输入，每行仅考察一次 Gate。各读一份时，每行可以使用不同专家的同形状矩阵，图中将八次读取合并显示。</p>
+<p class="note">忽略输入和输出流量、解量化、调度、首块启动和末块排空。用连续数据流模拟充分重叠，理想时间取两条耗时中较大者。动画放慢播放，不对应真实线程组或硬件时序。170 GB/s 取自 <a href="https://www.apple.com/mac-mini/specs/">Apple 规格</a>，4.32 来自本机独立乘加测试。手动调整后为假设值，点任一情景可恢复默认。</p>
+<a href="reuse.html">下一步 · 看一个线程怎样把权重用两次 →</a>
+</main>
+<script>
+const $=id=>document.getElementById(id), presets=[...document.querySelectorAll('[data-case]')];
+let rows=1,copies=1,read,compute,total,frame,start,progress=0;
+function grid(id,n){$(id).innerHTML='<i></i>'.repeat(n)}
+grid('W',16*8);
+function draw(f){
+ progress=f;
+ const arrived=Math.min(16,Math.floor(f*total/read*16+1e-9)),done=Math.floor(f*16+1e-9);
+ for(const [id,n,css] of [['W',arrived,'sent'],['Y',done,'done']])
+  [...$(id).children].forEach((c,i)=>c.classList.toggle(css,i%16<n));
+ $('clock').value=Math.round(f*1000);
+ $('elapsed').textContent=(f*total).toFixed(2)+' / '+total.toFixed(2)+' μs';
+ $('reading').textContent='按列分成 16 组，已送达 '+arrived+' 组，完成 '+done+' 组。'+(copies>1?'每组含 8 份不同权重。':'每组权重用于 '+rows+' 行。');
+}
+function stop(){cancelAnimationFrame(frame);frame=0;$('play').textContent=progress>=1?'重播':'播放'}
+function tick(now){draw(Math.min(1,(now-start)/5200));if(progress>=1)stop();else frame=requestAnimationFrame(tick)}
+function play(){start=performance.now()-(progress>=1?0:progress)*5200;$('play').textContent='暂停';frame=requestAnimationFrame(tick)}
+function update(animate){
+ stop();
+ const bytes=2048*512/256*144*copies,ops=2*2048*512*rows;
+ const bw=Number($('bw').value),power=Number($('rate').value);
+ read=bytes/(bw*1000);compute=ops/(power*1e6);total=Math.max(read,compute);
+ $('xt').textContent='X · '+rows+' × 2048';$('yt').textContent='Y · '+rows+' × 512';
+ grid('X',rows*8);grid('Y',rows*16);
+ $('stats').textContent='Q4_K 权重 '+(bytes/1024).toLocaleString('en-US')+' KiB　·　'+ops.toLocaleString('en-US')+' FLOP';
+ $('tflops').textContent=power.toFixed(2)+' TFLOP/s';$('band').textContent=bw+' GB/s';
+ $('rt').textContent=read.toFixed(2)+' μs';$('ct').textContent=compute.toFixed(2)+' μs';
+ $('memory').style.width=read/total*100+'%';$('compute').style.width=compute/total*100+'%';
+ $('verdict').textContent=(read>compute?'带宽受限':read<compute?'计算受限':'两者平衡')+' · 理想耗时 '+total.toFixed(2)+' μs';
+ $('why').textContent='平均每行 '+(total/rows).toFixed(2)+' μs。'+(read>compute?'权重供给限制了乘加速度。保持读量不变，继续增加算力不会缩短理想耗时。':'计算用时已达到或超过读取用时。只增加带宽无法继续缩短理想耗时。');
+ presets.forEach(b=>b.setAttribute('aria-pressed',b.dataset.case===[rows,power,copies].join(',')&&bw===170));
+ draw(.5); if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){draw(0);play()}else stop()
+}
+presets.forEach(b=>b.onclick=()=>{const a=b.dataset.case.split(',').map(Number);rows=a[0];$('rate').value=a[1];copies=a[2];$('bw').value=170;update(true)});
+$('rate').oninput=$('bw').oninput=()=>update(false);
+$('clock').oninput=()=>{draw(Number($('clock').value)/1000);stop()};
+$('play').onclick=()=>frame?stop():play();
+update(false)
+</script>
+</html>

@@ -1,0 +1,4 @@
+mode,prefetch_rows,demand_rows,total_reads,cached_rows,byte_check
+no_prefetch,0,2,2,2,pass
+prefetch_ready,1,1,2,2,pass
+prefetch_in_flight,1,2,3,2,pass

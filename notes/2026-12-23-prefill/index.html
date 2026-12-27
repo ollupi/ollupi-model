@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>234 行，为什么有 119 次回调？ · Splash 第二课</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#142e32;font:16px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:780px;margin:auto;padding:34px 18px 70px}header,section{margin-bottom:24px}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(25px,4vw,36px);line-height:1.3}h2{font-size:21px}
+section{background:#fff;border:1px solid #d9dfd9;border-radius:16px;padding:clamp(14px,3vw,24px)}
+small,.hint{color:#486265;font-size:14px}small{letter-spacing:.06em}b,output,a{color:#00665d}
+.scale,.legend,.row,.ticks{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row{justify-content:space-between}
+.scale{height:20px;border-radius:5px;overflow:hidden;gap:0;background:#dce4e7;flex-wrap:nowrap;margin:16px 0 8px}
+.scale i{height:100%;display:block}.green{background:#087c71}.yellow{background:#f5b43c}.gray{background:#dce4e7}
+.legend{font-size:14px;column-gap:16px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}
+hr{border:0;border-top:1px solid #dce4e7;margin:20px 0}input{width:100%;margin:10px 0;accent-color:#087c71}
+button{border:1px solid #b4c7c3;padding:6px 12px;background:white;color:#25454a;border-radius:8px;cursor:pointer;font:inherit}
+button[aria-pressed=true]{background:#114e4b;color:white}output{font-size:22px;font-weight:700}
+#layers{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin:15px 0}
+.layer{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:5px;background:#edf2f1;border-radius:5px;text-align:center;font:12px/1.7 system-ui}
+.layer span{grid-column:1/-1}.layer i{height:16px;border-radius:2px}.layer i:first-of-type{background:#087c71}
+.layer .slot{background:#71bab1}.layer .ahead{background:#f5b43c}.ticks{margin:10px 0}.formula{font-size:19px;font-weight:650;line-height:1.45;margin-top:12px}
+aside{padding:12px 14px;background:#f3f8f6;border-left:4px solid #087c71;margin-top:14px}
+@media(max-width:520px){#layers{grid-template-columns:repeat(5,1fr)}button{padding:5px 9px}.formula{font-size:17px}}
+</style>
+<main>
+<header><small>第二课　/　02　　SPLASH 1.9.1 + PR #1419</small>
+<h1>234 行，为什么有 119 次回调？</h1>
+<p>输入共 87,242 个 token。引擎已有 87,008 个位置的进度，这次只需补算 234 行。每行仍然要经过 40 层。</p></header>
+<section>
+<h2>先看这条真实请求</h2>
+<div class="row"><strong>服务端等到首批 token</strong><output>19.651 秒</output></div>
+<div class="scale" role="img" aria-label="分词约占 1.1%，Prefill 模型命令约占 90.1%，其余约占 8.8%"><i class="yellow" style="width:1.086%"></i><i class="green" style="width:90.075%"></i></div>
+<div class="legend"><span><i class="yellow"></i>分词 0.213 秒</span><span><i class="green"></i>Prefill 命令 17.700 秒</span><span><i class="gray"></i>其余约 1.737 秒</span></div>
+<p class="hint">按时长比例画，灰色是差额，可能分散在不同位置。以下两项都可包含在绿色区间内，不能叠加。</p>
+<div>Metal 首尾跨度　<b>17.596 秒</b>　含中间间隔</div>
+<div>专家主机回调　　<b>14.491 秒</b>　含处理和等待</div>
+<hr>
+<div class="row"><strong>逐层去重后共涉及 7,367 个专家</strong><small>不含共享专家</small></div>
+<div class="scale" role="img" aria-label="6574 个已驻留，793 个未驻留"><i class="green" style="width:89.236%"></i><i class="yellow" style="width:10.764%"></i></div>
+<div class="legend"><span><i class="green"></i>6,574 个已驻留</span><span><i class="yellow"></i>793 个未驻留，其中 50 个有完整预读</span></div>
+</section>
+<section>
+<small>源码规则演示 · 调节行数不会发起推理</small>
+<h2>改变一批的行数，观察每层如何安排加载</h2>
+<div class="row"><label for="rows">同一次专家加载服务的行数</label><output id="num" for="rows">234 行</output></div>
+<input type="range" min="1" max="256" value="234" id="rows">
+<div class="ticks"><button>32</button><button>33</button><button>95</button><button>96</button><button>234</button></div>
+<div id="logic"></div>
+<div id="layers" aria-hidden="true"></div>
+<div class="legend"><span><i class="green"></i>第一轮加载</span><span><i style="background:#71bab1"></i>预留第二轮</span><span><i class="yellow"></i>安排下一层整层预读</span></div>
+<div aria-live="polite"><div id="count" class="formula"></div><aside id="detail"></aside></div>
+<p class="hint">每格是一层，每条色块是一次专家主机回调。色块只数次数，不代表时间。固定 40 层按需加载、每层 256 个路由专家、每行选 8 个、单组完整前向。真实调度还可能分组、分段或合并加载。</p>
+</section>
+<a href="../2026-12-23-profiling/index.html">回看 CPU 读取和 GPU 计算如何重叠 →</a>
+</main>
+<script>
+const get = id => document.getElementById(id), rows = get('rows');
+function update(){
+ const n = Number(rows.value), cycle=n<=32, long=n*8>=3*256;
+ const limit=Math.min(256,n*8), capacity=cycle?256:128, rounds=Math.ceil(limit/capacity);
+ get('num').textContent=n+' 行';
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.textContent)===n));
+ get('logic').textContent='每层 '+n+' × 8 = '+n*8+' 次路由选择，最多涉及 '+limit+' 个不同专家。每轮给 '+capacity+' 个专家预留暂存空间。';
+ get('layers').innerHTML=Array.from({length:40},(_,idx)=>'<div class="layer"><span>'+(idx+1)+'</span><i></i>'+(rounds===2?'<i class="slot"></i>':'')+(long&&idx<39?'<i class="ahead"></i>':'')+'</div>').join('');
+ get('count').textContent='40 层 × '+rounds+' 轮'+(long?' + 39 次预读安排':'')+' = '+(40*rounds+(long?39:0))+' 次回调';
+ get('detail').textContent=(n===234?'与请求 188 的 119 次实测一致。':'此行数只按源码推演。')+(cycle?'最多 32 行时，一轮用全暂存区。还可以在这轮里预测下一层会用的专家。':(long?'从 96 行起，预读候选是下一层全部未驻留专家。最后一层没有下一层。':'33 到 95 行时，每轮只用一半暂存区，还没有整层预读。')+'第一轮若已备齐，第二轮可以直接返回。');
+}
+rows.oninput=update;
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{rows.value=b.textContent; update()});
+update();
+</script>
+</html>
