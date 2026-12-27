@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 from . import cache as ssd
+from . import layout
 from .launch import launch
 from .services import check_port, status
 from .settings import (
@@ -20,17 +21,25 @@ from .settings import (
     PROFILES,
     ROOT,
     SPEECH_NAME,
+    V6_LOCAL,
+    V6_MODES,
     V6_NAME,
+    V6_VERSION,
+    prepare_v6,
 )
 
 
 def list_models():
     print("用法  ai [--dry-run] 模型名 [模式] [参数]")
-    print(f"模型根目录  {ROOT}  （通过 AI_HOME 设置）")
+    print(f"本机数据  {ssd.LOCAL_HOME}")
+    print(f"模型原件  {ROOT}  （ai init 或 AI_HOME）")
+    print("ai install  安装 Splash 和 Qwen4 v6（约 35 GiB）  ·  --source 指定原件目录")
+    print("ai install splash  单独安装引擎    ai download qwen4-v6  单独下载模型")
+    print("ai init [模型原件目录]  保存模型盘路径并创建本机目录")
     print("示例  ai qwen4 performance")
     print()
     print(f"  ai qwen4 [模式] [长度]         默认 vision · {CHAT_NAME}")
-    print(f"  ai qwen4 performance          {V6_NAME} · 正式版 Splash 1.9.1")
+    print(f"  ai qwen4 performance          {V6_NAME} · 正式版 Splash {V6_VERSION}")
     print(f"  ai qwen3-asr [omni|swift]     {SPEECH_NAME}，默认 omni")
     print("  ai qwen3-asr transcribe 文件  本地音频转文字")
     for name, (_, title, _) in GENERATORS.items():
@@ -43,7 +52,9 @@ def list_models():
     print(q2_info())
     print("ai status  查看状态与性能    ai status --watch 或 -w  每秒刷新生成速度")
     print("ai stop  停止聊天服务    ai stop --help  查看语音服务停止命令")
-    print("ai cache  查看多模型缓存    ai cache help  用法    AI_SSD_CACHE=off 临时绕过")
+    print("ai cache  查看多模型缓存    ai cache help  用法")
+    if V6_LOCAL:
+        print("v6 各档共用自动缓存。切换档位前用 ai stop 停止旧服务。")
     print("ai check  检查权重    Ctrl+C  退出监控或停止当前前台服务")
 
 
@@ -108,10 +119,13 @@ def menu():
 def check_files():
     print(q2_info())
     for key, model in CACHE.items():
+        if ssd.location(model) == "full":
+            print(key, "内置分片齐全")
+            continue
         missing = [
             n
-            for n in model.files
-            if not (model.source / n).is_file() or not (model.source / n).stat().st_size
+            for n in model.members
+            if not model.original(n).is_file() or not model.original(n).stat().st_size
         ]
         print(key, f"缺少 {len(missing)} 个文件" if missing else "文件齐全")
     # Some installations also provide a detailed download progress report.
@@ -141,6 +155,13 @@ def run(args):
         except PackageNotFoundError:
             print("ollupi-ai (source)")
         return
+    if args[0] in ("install", "download"):
+        from . import download
+
+        return download.command(args, dry)
+    if args[0] == "init":
+        return layout.initialize(args[1:], dry)
+    layout.check_source(ROOT)
     if args == ["menu"]:
         args = []
     while not args:
@@ -167,7 +188,7 @@ def run(args):
 
         stop(args[1:], dry)
     elif args[0] == "cache":
-        ssd.command(CACHE, args[1:], dry)
+        ssd.command(CACHE, args[1:], dry, prepare_v6=prepare_v6)
     elif args == ["status"]:
         status()
     elif args in (["status", "--watch"], ["status", "-w"]):
@@ -181,7 +202,7 @@ def run(args):
         return check_files()
     else:
         key, params = resolve(args)
-        if not MODELS.is_dir():
+        if not (key in V6_MODES and V6_LOCAL) and not MODELS.is_dir():
             raise ValueError(f"找不到 {MODELS}，请检查挂载或设置 AI_HOME。")
         launch(key, params, dry)
 

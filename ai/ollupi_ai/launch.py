@@ -18,6 +18,7 @@ from .settings import (
     HOST,
     KEYS,
     MAIN,
+    MAIN_RUNTIME,
     MEDIA,
     OMNI,
     PROFILES,
@@ -26,17 +27,24 @@ from .settings import (
     SPEECH_NAME,
     SWIFT,
     V6,
+    V6_AUTO,
+    V6_DISK_GIB,
     V6_ENV,
+    V6_KV,
+    V6_LOCAL,
+    V6_MODES,
     V6_NAME,
     V6_RUNTIME,
     VISION,
+    chat_extras,
+    prepare_v6,
 )
 
 
 def describe(key, args, selected=None, env=None):
     env = env or {}
     if key in PROFILES or key == "dual":
-        name, target = (V6_NAME, V6) if key == "performance" else (CHAT_NAME, MAIN)
+        name, target = (V6_NAME, V6) if key in V6_MODES else (CHAT_NAME, MAIN)
         if selected is not None:
             target = selected
         print(f"模型  {name}")
@@ -44,9 +52,10 @@ def describe(key, args, selected=None, env=None):
         title, ctx, limit, vision, _ = PROFILES["low" if key == "dual" else key]
         ctx = "128K" if key == "dual" else (args[0] if args else ctx)
         print(f"模式  {key} · {title} · {ctx} · {limit or '自动预算'}")
-        print(f"草稿  {DRAFT.name}")
+        draft, projector = chat_extras(target)
+        print(f"草稿  {draft}")
         if vision:
-            print(f"视觉  {VISION}")
+            print(f"视觉  {projector}")
     if key in ("dual", "asr", "swift", "transcribe"):
         engine = "Swift" if key in ("swift", "transcribe") else "SGLang-Omni"
         speech = Path(env.get("AI_ASR_DIR", SPEECH.parent)) / SPEECH.name
@@ -69,12 +78,32 @@ def require(file):
         raise ValueError(f"文件缺失或不可读  {file}")
 
 
+def splash_engine(runtime, *, pending=False):
+    launcher = runtime / "install/launcher.py"
+    if not pending:
+        require(launcher)
+        require(runtime / "engine/splash")
+    return [runtime / "python/bin/python3", "-s", "-u", launcher]
+
+
+def standard_engine():
+    if override := os.environ.get("SPLASH_BIN"):
+        return [override]
+    legacy = Path.home() / ".local/bin/splash"
+    if legacy.is_file() and os.access(legacy, os.X_OK):
+        return [legacy]
+    return splash_engine(MAIN_RUNTIME)
+
+
 def chat_command(key, args):
-    target = V6 if key == "performance" else MAIN
-    require(target)
-    require(target.with_name(target.name.replace("00001-of", "00002-of")))
-    require(DRAFT / "model.safetensors")
-    require(DRAFT / "config.json")
+    v6 = key in V6_MODES
+    target = V6 if v6 else MAIN
+    # A local v6 install checks the entire group in select(), including offline hits.
+    if not (v6 and V6_LOCAL):
+        for shard in ssd.shards(target):
+            require(shard)
+        require(DRAFT / "model.safetensors")
+        require(DRAFT / "config.json")
     if key == "dual":
         require(ROOT / "runtime/omni/server/qwen3_asr_server")
         return [sys.executable, "-Bu", ADAPTERS / "dual.py", "low"]
@@ -82,17 +111,14 @@ def chat_command(key, args):
     ctx = args[0] if args else default
     if not re.fullmatch(r"[1-9][0-9]*[KkMm]?", ctx):
         raise ValueError("上下文长度应为正整数，可加 K 或 M。")
-    if vision:
+    if vision and not (v6 and V6_LOCAL):
         require(VISION)
     if key in ("vision", "text", "low"):
         return ["/bin/bash", ADAPTERS / "qwen4.sh", key, ctx]
-    if target == V6:
-        launcher = V6_RUNTIME / "install/launcher.py"
-        require(launcher)
-        require(V6_RUNTIME / "engine/splash")
-        engine = [V6_RUNTIME / "python/bin/python3", "-s", "-u", launcher]
+    if v6:
+        engine = splash_engine(V6_RUNTIME, pending=V6_AUTO and not V6_RUNTIME.exists())
     else:
-        engine = [Path.home() / ".local/bin/splash"]
+        engine = standard_engine()
     cmd = [
         *engine,
         "serve",
@@ -115,6 +141,8 @@ def chat_command(key, args):
         "--kv-format",
         "nvfp4",
     ]
+    if v6 and V6_LOCAL:
+        cmd += ["--persistent-cache", "--cache-dir", V6_KV, "--max-cache-disk", f"{V6_DISK_GIB}G"]
     if limit:
         cmd += ["--max-memory", limit]
     if idle:
@@ -123,7 +151,7 @@ def chat_command(key, args):
 
 
 def cached_command(key, cmd, chat, dry):
-    env = dict(V6_ENV) if key == "performance" else {"AI_HOME": str(ROOT)}
+    env = dict(V6_ENV) if key in V6_MODES else {"AI_HOME": str(ROOT)}
     if key in ("swift", "asr", "dual", "transcribe", *MEDIA):
         env.update(
             HF_HUB_OFFLINE="1",
@@ -137,9 +165,13 @@ def cached_command(key, cmd, chat, dry):
         env.update(HF_HOME=str(ROOT / "cache/h3/hf"), H3ROOT=str(ROOT / "runtime/h3"))
     target = None
     if chat:
-        target = ssd.select(CACHE, "qwen4-v6" if key == "performance" else "qwen4", dry)
+        target = ssd.select(CACHE, "qwen4-v6" if key in V6_MODES else "qwen4", dry)
         if "--model-dir" in cmd:
             cmd[cmd.index("--model-dir") + 1] = str(target)
+            if key in V6_MODES:
+                draft, projector = chat_extras(target)
+                cmd[cmd.index("--draft-model") + 1] = str(draft)
+                cmd[cmd.index("--mmproj") + 1] = str(projector)
         else:
             env["AI_CHAT_GGUF"] = str(target)
     if key in ("dual", "asr", "swift", "transcribe"):
@@ -180,9 +212,12 @@ def launch(key, args, dry):
         require(ROOT / "bin/draw-things-cli")
         cmd = ["/bin/bash", ADAPTERS / "create.sh", key, *args]
     cmd = list(map(str, cmd))
-    if not os.access(cmd[0], os.X_OK):
+    pending = key in V6_MODES and V6_AUTO and not V6_RUNTIME.exists()
+    if not pending and not os.access(cmd[0], os.X_OK):
         raise ValueError(f"找不到可执行入口  {cmd[0]}")
     if dry:
+        if key in V6_MODES:
+            prepare_v6(dry=True)
         selected, env = cached_command(key, cmd, chat, True)
         describe(key, args, selected, env)
         print(shlex.join([f"{k}={v}" for k, v in env.items()] + cmd))
@@ -191,10 +226,10 @@ def launch(key, args, dry):
         port = OMNI if key == "asr" else SWIFT if key == "swift" else CHAT
         pid = check_port(port)
         if pid:
-            if key == "performance":
+            if key in V6_MODES:
                 ctx = args[0] if args else PROFILES[key][1]
-                if running_performance(pid, port, ctx):
-                    print(f"已在运行  {V6_NAME} · {ctx} · PID {pid}")
+                if running_performance(pid, port, ctx, key):
+                    print(f"已在运行  {V6_NAME} · {key} · {PROFILES[key][2]} · {ctx} · PID {pid}")
                     chat_weights(pid)
                     print(f"本机接口  http://{HOST}:{port}/v1    模型名  qwen4")
                     return
@@ -212,6 +247,8 @@ def launch(key, args, dry):
             (ROOT / "tmp/h3").mkdir(parents=True, exist_ok=True)
     if key == "transcribe" and not args:
         (ROOT / "outputs").mkdir(exist_ok=True)
+    if key in V6_MODES:
+        prepare_v6(dry=False)
     selected, env = cached_command(key, cmd, chat, False)
     if chat or key in MEDIA or key in ("asr", "swift"):
         pid = check_port(port)
@@ -226,10 +263,13 @@ def launch(key, args, dry):
             variable = "PORT" if chat else "ASR_PORT"
             stop_cmd = f"{variable}={port} {stop_cmd}"
         print(f"本机接口  http://{HOST}:{port}/v1    按 Ctrl+C 停止，或在另一终端运行 {stop_cmd}")
-    if key == "performance":
-        print("自动内存预算 · DFlash2 · NVFP4 KV")
+    if key in V6_MODES:
+        print(f"Metal 上限 {PROFILES[key][2]} · DFlash2 · NVFP4 KV")
+        if V6_LOCAL:
+            V6_KV.mkdir(mode=0o700, parents=True, exist_ok=True)
+            print(f"KV / 历史状态  {V6_KV} · 上限 {V6_DISK_GIB} GiB")
     sys.stdout.flush()
-    if key == "performance":
+    if key in V6_MODES:
         os.chdir(V6_RUNTIME)
         inherited = {
             k: os.environ[k]

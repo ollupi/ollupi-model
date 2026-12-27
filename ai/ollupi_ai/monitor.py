@@ -124,6 +124,19 @@ def render(current, previous, log):
         live = "采样中…"
     state = "空闲" if not active else f"执行 {len(running)}  等待 {waiting}"
     lines = [f"实时生成  {live}    {state}" if live != state else f"实时生成  {live}"]
+    budget = (data.get("memory_plan") or {}).get("budget") or {}
+    ceiling = budget.get("hard_budget_bytes")
+    allocated = (data.get("memory_actual") or {}).get("allocated_bytes")
+    if isinstance(ceiling, int) and isinstance(allocated, int):
+        lines.append(f"Metal 已分配 {allocated / 2**30:.2f} GiB · 上限 {ceiling / 2**30:g} GiB")
+    disk = data.get("disk") or {}
+    kv = disk.get("kv_bytes")
+    restored = (data.get("cache") or {}).get("kv_disk_hit_tokens")
+    if isinstance(kv, int) and isinstance(restored, int) and disk.get("limit_bytes"):
+        kind = "持久" if disk.get("persistent") else "临时"
+        lines.append(
+            f"SSD {kind}缓存  KV {kv / 2**20:.2f} MiB · 本次运行从盘恢复 {restored:,} tokens"
+        )
     for req in running[:4]:
         phase = "生成" if req["phase"] == "decode" else "预填充"
         lines.append(

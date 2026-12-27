@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from .services import check_port, loading_pid
-from .settings import ADAPTERS, CHAT, HOST, OMNI, ROOT, SPEECH_NAME, SWIFT
+from .settings import ADAPTERS, CHAT, HOST, OMNI, ROOT, SPEECH_NAME, SWIFT, V6_RUNTIME
 
 HELP = """ai stop                 关闭 Qwen4 聊天服务
 ai stop qwen4           同 ai stop，端口由 PORT 指定
@@ -41,7 +41,7 @@ def matches_chat(pid, command):
     runtime, sep, _ = prefix.partition("/python/bin/python3 ")
     return (
         bool(sep)
-        and Path(runtime).parent == ROOT / "runtime"
+        and (Path(runtime).parent == ROOT / "runtime" or Path(runtime) == V6_RUNTIME)
         and Path(runtime).name.startswith("splash-")
         and f" --model local/qwen4 --binary {runtime}/engine/splash --port {CHAT} " in args
         and "--served-model-name=qwen4" in args.split()

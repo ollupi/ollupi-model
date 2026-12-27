@@ -2,9 +2,30 @@
 
 本地运行大模型的优化实验仓库。
 
-## 本地模型命令行
+## 一键安装 Ollupi AI
 
-[Ollupi AI](ai/) 是一个可独立安装的 macOS 命令行项目。用 `ai qwen4 performance` 启动模型，`ai status -w` 查看实时生成速度，`ai cache` 管理内置 SSD 上的模型副本。[安装与配置](ai/README.md)
+在 Apple Silicon Mac 上用一条命令安装 `ai`、Splash 1.9.2 和 Qwen4 v6（含 DFlash2 草稿模型和视觉投影）。需要 macOS 26 或更新版本、Git 和 Python 3.10+。首次下载约 35 GiB，全部放在内置 SSD 时建议至少有 61 GiB 可用空间。
+
+```bash
+git clone --depth 1 https://github.com/ollupi/ollupi-model.git && ./ollupi-model/ai/install.sh
+```
+
+如果已经克隆仓库，在仓库根目录运行 `./ai/install.sh`，也可以双击 [ai/安装.command](ai/安装.command)。
+
+**使用外置 SSD** 时，将下面的卷名替换成自己的盘名，在仓库根目录执行。模型原件留在外置盘，`ai` 按可用空间管理内置 SSD 缓存。
+
+```bash
+./ai/install.sh "/Volumes/Model Disk/AI-Models"
+```
+
+安装完成后，在终端启动服务。
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+ai qwen4 stable
+```
+
+在另一个终端用 `ai status -w` 查看生成速度，`ai cache` 查看磁盘缓存，`ai stop` 停止服务。如果新终端找不到 `ai`，将上面的 `export PATH` 一行加入 `~/.zshrc`。更多选项见 [安装与配置](ai/README.md)。
 
 ## 用途
 

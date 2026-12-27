@@ -5,6 +5,7 @@ import sys
 import tempfile
 import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -65,6 +66,66 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(ssd.stamp(ple), original)
         self.warm("v6", "ple")
         self.assertTrue(target.is_symlink())
+
+    def test_local_manifest_allows_offline_hits_but_not_pinning(self):
+        local = self.models["v6"] = replace(self.m, local_manifest=True)
+        target = self.warm("v6", "auto")
+        self.first.unlink()
+        self.second.unlink()
+        self.assertEqual(ssd.location(local), "full")
+        with patch.dict(os.environ, AI_SSD_CACHE="auto"):
+            self.assertEqual(ssd.select(self.models, "v6", False), target)
+        self.release()
+        os.utime(local.folder / "verified.json", (1, 1))
+        self.warm("a")
+        ssd.resize(self.models, 7)
+        self.assertEqual(ssd.size(local), 0)
+        self.assertEqual(ssd.location(self.models["a"]), "full")
+        with self.assertRaisesRegex(ValueError, "连接模型盘"):
+            ssd.select(self.models, "v6", False)
+
+    def test_auto_lru_full_ple_and_upgrade(self):
+        ssd.resize(self.models, 8)
+        self.warm("a", lease=True)
+        self.warm("b")
+        target = self.warm("v6", "auto")
+        self.assertTrue(target.samefile(self.first))
+        self.assertEqual(ssd.location(self.m), "ple")
+        self.assertEqual(ssd.size(self.models["a"]), 4)
+        self.assertEqual(ssd.size(self.models["b"]), 0)
+        self.release()
+        ple_stamp = ssd.stamp(self.m.folder / self.second.name)
+        self.warm("v6", "auto")
+        self.assertEqual(ssd.location(self.m), "full")
+        self.assertEqual(ssd.stamp(self.m.folder / self.second.name), ple_stamp)
+        self.assertEqual(ssd.size(self.models["a"]), 0)
+
+    def test_auto_no_fit_does_not_evict_or_bypass_busy_lease(self):
+        ssd.resize(self.models, 8)
+        self.warm("v6", lease=True)
+        with patch.dict(os.environ, AI_SSD_CACHE="auto"):
+            self.assertEqual(ssd.select(self.models, "a", False), self.base)
+            self.assertEqual(ssd.location(self.m), "full")
+            self.release()
+            (self.base / "a").write_bytes(b"x" * 9)
+            self.assertEqual(ssd.select(self.models, "a", False), self.base)
+            self.assertEqual(ssd.location(self.m), "full")
+            (self.base / "a").write_bytes(b"a" * 4)
+            self.assertEqual(ssd.select(self.models, "a", True), self.models["a"].folder)
+            self.assertEqual(ssd.location(self.m), "full")
+            self.assertEqual(ssd.size(self.models["a"]), 0)
+            self.assertEqual(ssd.select(self.models, "a", False), self.models["a"].folder)
+            self.assertEqual(ssd.size(self.m), 0)
+
+    def test_auto_disk_reserve_fallbacks(self):
+        with patch.dict(os.environ, AI_SSD_CACHE="auto"), patch.object(
+            ssd.shutil, "disk_usage", return_value=SimpleNamespace(free=2)
+        ):
+            self.assertEqual(ssd.select(self.models, "v6", False), self.first)
+            self.assertEqual(ssd.size(self.m), 0)
+        with patch.object(ssd.shutil, "disk_usage", return_value=SimpleNamespace(free=3)):
+            self.warm("v6", "auto")
+        self.assertEqual(ssd.location(self.m), "ple")
 
     def test_bad_sha_and_update(self):
         self.warm("v6", "ple")

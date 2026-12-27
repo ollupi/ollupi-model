@@ -34,7 +34,7 @@ draft="$AI_HOME/models/splash-dflash2"
 for file in "$model" "${model/00001-of/00002-of}" "$draft/model.safetensors" "${vision[1]:-$model}"; do
   [[ -r "$file" ]] || { echo "无法读取 $file" >&2; exit 1; }
 done
-cache="$AI_HOME/cache/splash/qwen4-$port"
+cache="$HOME/.local/share/ollupi-ai/cache/splash/qwen4-$port"
 mkdir -p "$cache"
 echo "Splash $mode · Metal $budget · $ctx · 端口 $port"
 echo "会话缓存跨重启保留在 ${cache}。服务运行时请保持外置盘连接。"

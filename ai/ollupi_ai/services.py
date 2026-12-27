@@ -11,15 +11,19 @@ from .settings import (
     CACHE,
     CHAT,
     CHAT_NAME,
-    DRAFT,
     HOST,
     OMNI,
     SWIFT,
     V6,
+    V6_DISK_GIB,
     V6_ENV,
+    V6_IDLE_SECONDS,
+    V6_KV,
+    V6_LOCAL,
+    V6_MODES,
     V6_NAME,
     V6_RUNTIME,
-    VISION,
+    chat_extras,
 )
 
 
@@ -35,7 +39,7 @@ def check_port(port):
     return ", ".join(result.stdout.split())
 
 
-def running_performance(pid, port, ctx):
+def running_performance(pid, port, ctx, key):
     # The alias local/qwen4 is shared by several models. Verify the listener's
     # resolved files even when idle release has closed the GGUF handles.
     if not pid.isdecimal():
@@ -54,28 +58,32 @@ def running_performance(pid, port, ctx):
         return False
     required = {
         "--kv-format=nvfp4",
-        "--idle-release=600.0",
+        f"--idle-release={V6_IDLE_SECONDS}.0",
         "--served-model-name=qwen4",
         "--max-concurrent-requests=1",
     }
-    if not required <= flags or any(f.startswith(("--lora", "--max-memory")) for f in flags):
+    if V6_LOCAL:
+        required.update(("--persistent-cache", f"--max-cache-disk={V6_DISK_GIB * ssd.GIB}"))
+        if f" --cache-dir={V6_KV} " not in f"{line} ":
+            return False
+    if not required <= flags or any(f.startswith("--lora") for f in flags):
         return False
     conn = http.client.HTTPConnection(HOST, int(port), timeout=2)
     try:
-        options = [V6]
-        if ssd.location(CACHE["qwen4-v6"]):
-            options.append(CACHE["qwen4-v6"].target(True))
-        if not any(
-            all((bundle / "target" / part.name).samefile(part) for part in ssd.shards(first))
-            for first in options
-        ):
+        model = CACHE["qwen4-v6"]
+        options = [model.target(True)] if ssd.location(model) else []
+        options.append(V6)
+        for first in options:
+            draft, projector = chat_extras(first)
+            pairs = [(bundle / "target" / part.name, part) for part in ssd.shards(first)]
+            pairs += [
+                (bundle / "draft/model.safetensors", draft / "model.safetensors"),
+                (bundle / "vision/mmproj.gguf", projector),
+            ]
+            if all(path.samefile(source) for path, source in pairs):
+                break
+        else:
             return False
-        for path, source in [
-            (bundle / "draft/model.safetensors", DRAFT / "model.safetensors"),
-            (bundle / "vision/mmproj.gguf", VISION),
-        ]:
-            if not path.samefile(source):
-                return False
         conn.request("GET", "/status")
         response = conn.getresponse()
         if response.status != 200:
@@ -96,6 +104,8 @@ def running_performance(pid, port, ctx):
         return False
     finally:
         conn.close()
+    if f"--max-memory={V6_MODES[key][1] * ssd.GIB}" not in flags:
+        raise ValueError(f"v6 已使用其他内存预算运行。切换到 {key} 请先执行 ai stop。")
     if current != requested:
         raise ValueError(
             f"v6 已在运行，当前上下文为 {current} tokens。切换到 {ctx} 需要先停止服务。"
@@ -111,6 +121,13 @@ def loading_pid():
             ["/usr/sbin/lsof", "-t", str(lock)], capture_output=True, check=False, text=True
         ).stdout.strip()
     return ""
+
+
+def weight_device(path):
+    try:
+        return "内置 SSD" if path.stat().st_dev == Path.home().stat().st_dev else "外置 SSD"
+    except OSError:
+        return "未检测到"
 
 
 def chat_weights(pid):
@@ -133,17 +150,11 @@ def chat_weights(pid):
             continue
         print(f"聊天权重  {name}")
         print(f"          {target}")
-        where = (
-            "内置 SSD"
-            if entry.folder / ple in paths
-            else "外置 SSD"
-            if entry.source / ple in paths
-            else "未检测到"
-        )
-        print(
-            f"实际读取  主分片 {'内置 SSD' if target.parent == entry.folder else '外置 SSD'} · PLE {where}"
-        )
-        for extra in (VISION, DRAFT / "model.safetensors"):
+        ple_path = next((p for p in (entry.folder / ple, entry.source / ple) if p in paths), None)
+        where = weight_device(ple_path) if ple_path else "未检测到"
+        print(f"实际读取  主分片 {weight_device(target)} · PLE {where}")
+        draft, vision = chat_extras(entry.target(entry.folder / ple in paths))
+        for extra in (vision, draft / "model.safetensors"):
             if extra in paths:
                 print(f"          {extra}")
         break
