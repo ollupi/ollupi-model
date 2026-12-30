@@ -28,7 +28,10 @@ class CliTests(unittest.TestCase):
         }
         self.env.pop("AI_SSD_CACHE", None)
         self.env.pop("SPLASH_BIN", None)
+        self.env.pop("SPLASH_REASONING_EFFORT", None)
         self.env.pop("AI_PERFORMANCE_HOME", None)
+        self.env.pop("SPLASH_DEFAULT_REASONING_EFFORT", None)
+        self.env.pop("SPLASH_THINKING_TOKEN_BUDGET", None)
 
     def invoke(self, *args, code=0):
         # The fake model files are a few bytes. Exercise the CLI even on
@@ -100,7 +103,13 @@ class CliTests(unittest.TestCase):
 
         def preview(mode, *args):
             out = self.invoke("--dry-run", "qwen4", mode, *args).stdout
-            return shlex.split(out.splitlines()[-1])[1:]  # skip AI_HOME
+            cmd = shlex.split(out.splitlines()[-1])
+            self.assertTrue(cmd[0].startswith("AI_HOME="))
+            self.assertEqual(cmd[1:3], [
+                "SPLASH_DEFAULT_REASONING_EFFORT=high",
+                "SPLASH_THINKING_TOKEN_BUDGET=4096",
+            ])
+            return cmd[3:]
 
         for mode, ctx, budget in (
             ("balanced", "128K", "18G"),
@@ -274,6 +283,10 @@ class CliTests(unittest.TestCase):
                 preview = self.invoke("--dry-run", "qwen4", key)
                 self.assertNotIn(str(self.root), preview.stdout)
                 args = shlex.split(preview.stdout.splitlines()[-1])
+                self.assertIn("SPLASH_DEFAULT_REASONING_EFFORT=high", args)
+                self.assertIn("SPLASH_THINKING_TOKEN_BUDGET=4096", args)
+                self.assertNotIn("--reasoning-effort", args)
+                self.assertNotIn("--sampling-default", args)
                 self.assertIn(str(runtime.resolve() / "python/bin/python3"), args)
                 self.assertIn("--persistent-cache", args)
                 self.assertEqual(

@@ -165,6 +165,11 @@ def cached_command(key, cmd, chat, dry):
         env.update(HF_HOME=str(ROOT / "cache/h3/hf"), H3ROOT=str(ROOT / "runtime/h3"))
     target = None
     if chat:
+        # Bundled Splash 1.9.x predates the Qwen4 family defaults. Set the
+        # server fallbacks here so clients can still override either field.
+        if key in V6_MODES or not os.environ.get("SPLASH_REASONING_EFFORT"):
+            env["SPLASH_DEFAULT_REASONING_EFFORT"] = os.getenv("SPLASH_DEFAULT_REASONING_EFFORT", "high")
+        env["SPLASH_THINKING_TOKEN_BUDGET"] = os.getenv("SPLASH_THINKING_TOKEN_BUDGET", "4096")
         target = ssd.select(CACHE, "qwen4-v6" if key in V6_MODES else "qwen4", dry)
         if "--model-dir" in cmd:
             cmd[cmd.index("--model-dir") + 1] = str(target)

@@ -49,6 +49,8 @@ ai --dry-run qwen4 stable              # 检查启动参数
 
 四档优先使用 Splash 1.9.2，只有 1.9.1 安装目录时仍可使用旧版。四档都启用 DFlash2、BF16 视觉投影、NVFP4 KV、单并发和 128K 上下文。可追加上下文长度，如 `ai qwen4 stable 64K`。空闲两分钟后释放模型内存，下次请求重新加载。
 
+Qwen4 在 Splash 端默认使用 `high`，每次生成最多用 4096 个 token 思考，采样沿用模型默认值。这个预算只计算推理部分，整次输出仍受请求的输出上限约束。启动时可通过 `SPLASH_DEFAULT_REASONING_EFFORT` 和 `SPLASH_THINKING_TOKEN_BUDGET` 分别调整默认值。单次请求可用 `reasoning_effort` 和 `thinking_token_budget` 覆盖，预算设为 `-1` 可取消该次推理上限。
+
 | 命令 | Metal 上限 | 32 GiB 减去上限 | 适用情况 |
 |---|---:|---:|---|
 | `ai qwen4 turbo` | 22 GiB | 10 GiB | 极速，其他应用较少 |
