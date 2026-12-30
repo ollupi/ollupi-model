@@ -94,3 +94,7 @@ python3 scripts/prefix_bench.py --base-url http://127.0.0.1:30000/v1 \
 - [本机 Splash 部署与复测](notes/2026-12-12-splash.md)
 - [Ollupi 调用失败排查](notes/2026-12-11-ollupi-local-model-failure.md)
 - [请求形状探针](scripts/probe.py)覆盖流式请求、工具和多轮并发。
+
+## 许可证
+
+Ollupi 自行编写的启动器、安装脚本和实验代码采用 [MIT 许可证](LICENSE)。下载的模型权重、Splash 运行时和补丁中引用的上游代码沿用各自的许可证。具体版本和来源见[第三方声明](THIRD_PARTY_NOTICES.md)。
